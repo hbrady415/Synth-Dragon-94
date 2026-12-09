@@ -1,0 +1,257 @@
+/* Reviewed local copy of awaken-the-synth-dragon 1.0.2 epic-80s-transitions.css. Removed: the remote Google Fonts import and the animated .editor-container::after band (it sat invisibly over code and could swallow clicks). */
+
+/* hover flip specials */
+
+.mtk8,
+.mtk9,
+.mtk3,
+.mtk6,
+.mtk7,
+.mtk10 {
+  display: inline-block;
+
+  transition: 0.4s transform;
+  /* transform: rotateX(0); */
+}
+
+.mtk8:hover,
+.mtk9:hover,
+.mtk3:hover,
+.mtk6:hover,
+.mtk7:hover,
+.mtk10:hover {
+  text-shadow: 2px 2px 15px;
+  transform: scale(1.025);
+}
+
+/* end of hover flip specials */
+
+/* tooltips */
+
+.monaco-editor .monaco-hover {
+  background-color: #262335;
+  display: block !important;
+  padding: 20px;
+  transition: opacity 1s !important;
+  opacity: 1;
+  animation: tooltippulse 4s infinite linear;
+}
+
+.monaco-editor .monaco-hover.hidden {
+  opacity: 0;
+  /* Added locally: the rule above forces hidden hovers to stay display:block, so an
+     invisible tooltip could otherwise sit over code and swallow clicks. */
+  pointer-events: none;
+  animation: none;
+}
+
+@keyframes tooltippulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(255, 0, 242, 0);
+  }
+  50% {
+    box-shadow: 0 0 85px 0 rgba(0, 217, 255, 0.5);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 0, 242, 0);
+  }
+}
+
+.monaco-editor .monaco-hover::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background-size: 200% 200%;
+  width: 100%;
+  background-image: linear-gradient(
+    to right,
+    #fc28a8,
+    #03edf9,
+    #fc28a8,
+    #03edf9,
+    #fc28a8
+  );
+
+  animation: neonline 2s infinite;
+}
+
+@keyframes neonline {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 100% 50%;
+  }
+}
+
+/* end of tooltips */
+
+/* tabs */
+
+/* .monaco-workbench .part.editor>.content .editor-group-container>.title .tabs-container>.tab.active::before {
+
+    animation: neonline2 2s infinite;
+    background-size: 200% 200%!important;
+    width: 100%;
+    background-image: linear-gradient(to right, #fc28a8, #03edf9, #fc28a8, #03edf9, #fc28a8)!important;
+}
+
+@keyframes neonline2 {
+    0% {
+       background-position: 0% 50%;
+    }
+    100% {
+        background-position: 100% 50%;
+    }
+} */
+
+/* end of tabs*/
+
+.monaco-editor .selected-text {
+  background-color: #000000aa !important;
+  box-shadow: 0 0 35px 5px #ff008d55;
+  color: #fff !important;
+}
+
+.monaco-editor .cursor {
+  box-shadow: 0 0 15px 2px #00c3ff;
+  animation: cursor 0.5s infinite linear;
+}
+
+/* Scrolling neon grid (added locally; the published CSS animated an empty element).
+   Pure CSS gradients: no images, no fonts, no network. pointer-events: none so it
+   never blocks clicks or selection.
+
+   Smoothness: only transform and opacity are animated, so the GPU compositor runs it
+   without repainting and it does not stutter when VS Code is busy. Two identical
+   layers (::before and ::after) run half a cycle apart and cross-fade, so the moment
+   each one loops back happens while it is invisible; plus-lighter makes the two
+   layers add up to constant brightness. */
+.editor-group-container {
+  position: relative;
+  /* Clip only below the group, where the grid moves past its bottom edge (the
+     plane is never wider than the group above that line). Pop-ups such as
+     suggestions and hovers can still spill out above and to the sides. */
+  clip-path: inset(-100vh -100vw 0 -100vw);
+}
+
+.editor-group-container::before,
+.editor-group-container::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  /* Capped so tall windows do not stretch the grid toward the vanishing point,
+     where thin lines shimmer. The extra 96px is the distance each layer travels. */
+  height: calc(min(75%, 400px) + 96px);
+  z-index: 1;
+  pointer-events: none;
+  /* Line thickness and tilt are chosen together: perspective squeezes the
+     horizontal lines as they recede, and a line thinner than one screen pixel
+     blinks as it moves. With this tilt, 3px horizontal lines stay at least about
+     1 pixel thick across the visible grid, even on 1x (non-Retina) monitors. */
+  background-image:
+    linear-gradient(to bottom, #fc28a850 3px, transparent 3px),
+    linear-gradient(to right, #03edf940 2px, transparent 2px);
+  background-size: 48px 48px;
+  transform-origin: bottom center;
+  transform: perspective(500px) rotateX(45deg);
+  /* A long, soft fade: the mask moves with each layer, so a gentle slope keeps
+     the horizon steady as the two layers cross-fade. */
+  -webkit-mask-image: linear-gradient(to top, #000 0%, #000 10%, transparent 85%);
+  mask-image: linear-gradient(to top, #000 0%, #000 10%, transparent 85%);
+  mix-blend-mode: plus-lighter;
+  /* Only used when animations are off (Reduce motion): two layers at 0.5 add up
+     to the same brightness as the animated pair. */
+  opacity: 0.5;
+  animation:
+    synthgrid-move 3.2s linear infinite,
+    synthgrid-fade 3.2s linear infinite;
+}
+
+.editor-group-container::before {
+  animation-delay: -1.6s, -1.6s;
+}
+
+/* Moves exactly two grid cells, so both layers line up with each other. */
+@keyframes synthgrid-move {
+  from {
+    transform: perspective(500px) rotateX(45deg) translateY(0);
+  }
+  to {
+    transform: perspective(500px) rotateX(45deg) translateY(96px);
+  }
+}
+
+@keyframes synthgrid-fade {
+  0% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .editor-group-container::before,
+  .editor-group-container::after,
+  .monaco-editor .monaco-hover,
+  .monaco-editor .monaco-hover::after,
+  .monaco-editor .cursor,
+  .view-line .inline-folded:after {
+    animation: none;
+  }
+}
+
+.view-line .inline-folded:after {
+  color: yellow;
+  border-radius: 5px;
+  animation: colapse 0.5s linear;
+}
+
+.monaco-editor .line-numbers.active-line-number {
+  color: turquoise;
+  text-shadow: 0 0 1px yellow !important;
+}
+
+/* canvas.minimap-decorations-layer {
+    background-color: transparent !important;
+    background-image: linear-gradient(to bottom, #200933 75%, #3d0b43);
+    background-size: auto 100vh;
+    background-position: top;
+    background-repeat: no-repeat;
+} */
+
+.monaco-editor .minimap-shadow-visible {
+  box-shadow: none !important;
+}
+
+@keyframes colapse {
+  0% {
+    background-color: yellow;
+    box-shadow: 0 0 5px 0 yellow;
+  }
+  70% {
+    background-color: yellow;
+    box-shadow: 0 0 35px 10px yellow;
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+@keyframes cursor {
+  0% {
+    box-shadow: 0 0 5px 0 #00c3ff;
+  }
+  100% {
+    box-shadow: 0 0 35px 5px #00c3ff;
+  }
+}

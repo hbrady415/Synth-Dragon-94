@@ -1,0 +1,334 @@
+#!/usr/bin/env python3
+"""Apply or remove the neon grid CSS in VS Code without a loader extension.
+
+A replacement for "Custom CSS and JS Loader" for a CSS-only theme:
+  * VS Code's Content-Security-Policy is never touched. The CSS goes in as an
+    inline <style>, which the existing policy already allows (style-src 'unsafe-inline').
+  * Only one local file is ever injected: synth-dragon.css next to this script.
+    No JS, no URLs, no settings, so no workspace or repo can change what is loaded.
+  * The CSS is checked before injecting (no '<', backslashes, @import, url(), network URLs...).
+
+Usage (macOS / Linux: python3, Windows: py):
+  python3 -I synth-dragon.py apply    # inject (re-run after every VS Code update)
+  python3 -I synth-dragon.py remove   # take it out again
+  python3 -I synth-dragon.py status   # show whether it is applied and the CSP is intact
+
+Set VSCODE_APP to the VS Code install folder (or the .app bundle on macOS) if it is not
+found automatically. Fully quit and reopen VS Code after apply/remove.
+"""
+
+import glob
+import json
+import os
+import re
+import sys
+import tempfile
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+CSS_PATH = os.path.join(HERE, "synth-dragon.css")
+BACKUP_DIR = os.path.join(HERE, "backup")
+
+WORKBENCH_SUBPATHS = [
+    os.path.join("out", "vs", "code", "electron-browser", "workbench", "workbench.html"),
+    os.path.join("out", "vs", "code", "electron-sandbox", "workbench", "workbench.html"),
+]
+
+START = "<!-- SYNTH-DRAGON-CSS-START -->"
+END = "<!-- SYNTH-DRAGON-CSS-END -->"
+BLOCK_RE = re.compile(re.escape(START) + r".*?" + re.escape(END) + r"\r?\n?", re.DOTALL)
+CSP_RE = re.compile(r'<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]*)"', re.IGNORECASE)
+
+# Anything that could leave the <style> tag, load a remote resource, or run code.
+FORBIDDEN_CSS = [
+    (re.compile(r"<"), "'<' (could close the <style> tag)"),
+    (re.compile(r"\\"), "a backslash escape (can disguise url/@import)"),
+    (re.compile(r"\b(?:image|image-set|src)\s*\(", re.IGNORECASE), "image()/image-set()/src() (can load resources)"),
+    (re.compile(r"@import", re.IGNORECASE), "@import"),
+    (re.compile(r"url\s*\(", re.IGNORECASE), "url()"),
+    (re.compile(r"(?:https?|ftp|wss?):", re.IGNORECASE), "a network URL"),
+    (re.compile(r"expression\s*\(", re.IGNORECASE), "expression()"),
+    (re.compile(r"-moz-binding|behavior\s*:", re.IGNORECASE), "a binding/behavior"),
+]
+
+
+def fail(message):
+    print(f"error: {message}", file=sys.stderr)
+    sys.exit(1)
+
+
+# ---- Finding VS Code ---------------------------------------------------------
+
+def install_roots():
+    """Folders where VS Code is usually installed on this OS."""
+    if os.environ.get("VSCODE_APP"):
+        return [os.environ["VSCODE_APP"]]
+    if sys.platform == "darwin":
+        return ["/Applications/Visual Studio Code.app",
+                os.path.expanduser("~/Applications/Visual Studio Code.app")]
+    if sys.platform == "win32":
+        roots = []
+        for var, parts in (("LOCALAPPDATA", ("Programs", "Microsoft VS Code")),   # per-user installer
+                           ("ProgramW6432", ("Microsoft VS Code",)),               # all-users, seen from 32-bit Python
+                           ("ProgramFiles", ("Microsoft VS Code",)),               # all-users installer
+                           ("ProgramFiles(x86)", ("Microsoft VS Code",)),
+                           ("SCOOP", ("apps", "vscode", "current")),               # scoop, custom location
+                           ("USERPROFILE", ("scoop", "apps", "vscode", "current")),
+                           ("ProgramData", ("scoop", "apps", "vscode", "current"))):  # scoop --global
+            base = os.environ.get(var)
+            if base:
+                root = os.path.join(base, *parts)
+                if root not in roots:
+                    roots.append(root)
+        return roots
+    return ["/usr/share/code", "/opt/visual-studio-code", "/usr/lib/code"]
+
+
+def app_dirs_under(root):
+    """VS Code's 'app' folder(s) inside an install root.
+
+    macOS keeps it in Contents/Resources/app. Windows and Linux keep it in resources/app,
+    and newer Windows builds may put that inside a per-version subfolder.
+    """
+    patterns = [
+        os.path.join(root, "Contents", "Resources", "app"),
+        os.path.join(root, "resources", "app"),
+        os.path.join(glob.escape(root), "*", "resources", "app"),
+    ]
+    found, seen = [], set()
+    for pattern in patterns:
+        for path in sorted(glob.glob(pattern)) if "*" in pattern else [pattern]:
+            try:
+                st = os.stat(os.path.join(path, "package.json"))
+            except OSError:
+                continue
+            # The same folder can match twice on case-insensitive disks (macOS, Windows).
+            if (st.st_dev, st.st_ino) not in seen:
+                seen.add((st.st_dev, st.st_ino))
+                found.append(path)
+    return found
+
+
+def version_of(app_dir):
+    try:
+        with open(os.path.join(app_dir, "package.json"), encoding="utf-8") as f:
+            version = str(json.load(f).get("version", ""))
+    except (OSError, ValueError, AttributeError):
+        return None
+    if not re.fullmatch(r"[\w.\-]+", version) or version in (".", ".."):
+        return None
+    return version
+
+
+def version_key(version):
+    return tuple(int(part) if part.isdigit() else 0 for part in re.split(r"[.\-]", version))
+
+
+def find_installs():
+    """Return [(workbench_html, version)] for every VS Code copy found, newest first.
+
+    All of them are handled, because it is not possible to tell from the files alone which
+    copy VS Code runs (Windows can keep a leftover or pending update folder next to the
+    active one). Patching an unused copy is harmless.
+    """
+    found, seen = [], set()
+    for root in install_roots():
+        for app_dir in app_dirs_under(root):
+            version = version_of(app_dir)
+            html = next((os.path.join(app_dir, sub) for sub in WORKBENCH_SUBPATHS
+                         if os.path.isfile(os.path.join(app_dir, sub))), None)
+            if not (version and html):
+                continue
+            st = os.stat(html)
+            if (st.st_dev, st.st_ino) in seen:
+                continue
+            seen.add((st.st_dev, st.st_ino))
+            found.append((version_key(version), html, version))
+    if not found:
+        where = ", ".join(install_roots()) or "(no known locations)"
+        fail(f"could not find VS Code in: {where}. Set VSCODE_APP to its install folder.")
+    found.sort(reverse=True)
+    return [(html, version) for _, html, version in found]
+
+
+# ---- File helpers (newline="" keeps Windows line endings byte-for-byte) --------
+
+def read(path, encoding="utf-8"):
+    with open(path, encoding=encoding, newline="") as f:
+        return f.read()
+
+
+def replace_with_retry(src, dst):
+    """os.replace, retried briefly: on Windows, antivirus or a closing VS Code can hold the file."""
+    for attempt in range(5):
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError:
+            if sys.platform != "win32" or attempt == 4:
+                raise
+            time.sleep(0.4)
+
+
+def write_atomic(path, content, mode=None):
+    """Write via a temp file in the same folder, then rename, so VS Code never sees half a file."""
+    if mode is None:
+        mode = os.stat(path).st_mode & 0o777
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".synth-dragon-", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
+            f.write(content)
+            f.flush()
+            os.fsync(f.fileno())
+        os.chmod(tmp, mode)
+        replace_with_retry(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
+
+
+def backup_path(version):
+    return os.path.join(BACKUP_DIR, f"workbench.{version}.html")
+
+
+def backup_original(clean_html, version):
+    """Keep one untouched copy per VS Code version, outside the install folder."""
+    os.makedirs(BACKUP_DIR, exist_ok=True)
+    dest = backup_path(version)
+    if not os.path.exists(dest):
+        write_atomic(dest, clean_html, mode=0o644)
+    return dest
+
+
+# ---- Checks ------------------------------------------------------------------
+
+def csp_of(html):
+    match = CSP_RE.search(html)
+    return match.group(1) if match else None
+
+
+def csp_allows_inline_styles(html):
+    """True only if the CSP is present and its style-src allows inline styles."""
+    csp = csp_of(html)
+    if csp is None:
+        return False
+    for directive in csp.split(";"):
+        parts = directive.split()
+        if parts and parts[0] == "style-src":
+            return "'unsafe-inline'" in parts[1:]
+    return False
+
+
+def load_css():
+    if not os.path.isfile(CSS_PATH):
+        fail(f"{CSS_PATH} not found")
+    css = read(CSS_PATH, encoding="utf-8-sig")  # utf-8-sig drops a BOM some editors add
+    if not css.strip():
+        fail(f"{CSS_PATH} is empty")
+    for pattern, label in FORBIDDEN_CSS:
+        hit = pattern.search(css)
+        if hit:
+            line = css.count("\n", 0, hit.start()) + 1
+            fail(f"{CSS_PATH} line {line} contains {label}; refusing to inject it")
+    return css
+
+
+# ---- Commands ----------------------------------------------------------------
+
+def check_markers(html, html_path):
+    """Refuse to touch a file with a half-removed block (START without END or the reverse)."""
+    starts, ends = html.count(START), html.count(END)
+    if starts != ends or starts > 1:
+        fail(f"{html_path} has {starts} start and {ends} end markers, so an earlier edit was cut short. "
+             f"Reinstall VS Code, or restore the original from {BACKUP_DIR} if one exists.")
+
+
+def apply_one(html_path, version, css):
+    html = read(html_path)
+    check_markers(html, html_path)
+    clean = BLOCK_RE.sub("", html)
+
+    if not csp_allows_inline_styles(clean):
+        fail(f"{html_path}: VS Code's Content-Security-Policy is missing or no longer allows inline "
+             "styles. Not patching; the CSS would not load and the file may already be modified by "
+             "something else.")
+    if clean.count("</head>") != 1:
+        fail(f"{html_path}: unexpected layout (expected exactly one </head>); not patching")
+
+    backup = backup_original(clean, version)
+    newline = "\r\n" if "\r\n" in clean else "\n"
+    body = css.replace("\r\n", "\n").replace("\n", newline)
+    block = newline.join([START, "<style>", body, "</style>", END, ""])
+    patched = clean.replace("</head>", block + "</head>", 1)
+    write_atomic(html_path, patched)
+
+    after = read(html_path)
+    if not (csp_of(after) == csp_of(clean) and START in after and END in after):
+        write_atomic(html_path, clean)
+        fail(f"{html_path}: verification failed after writing; restored the previous file")
+
+    print(f"Applied to VS Code {version}: {html_path}")
+    print(f"  Content-Security-Policy unchanged. Original kept at {backup}")
+
+
+def apply():
+    css = load_css()
+    for html_path, version in find_installs():
+        apply_one(html_path, version, css)
+    print("Quit VS Code fully and reopen it. Expect the 'installation appears to be corrupt' notice.")
+
+
+def remove():
+    for html_path, version in find_installs():
+        html = read(html_path)
+        if START not in html and END not in html:
+            print(f"Not applied to VS Code {version}: {html_path}")
+            continue
+        check_markers(html, html_path)
+        write_atomic(html_path, BLOCK_RE.sub("", html))
+        if START in read(html_path):
+            fail(f"{html_path}: removal did not take effect")
+        print(f"Removed from VS Code {version}: {html_path}")
+    print("Quit VS Code fully and reopen it.")
+
+
+def status():
+    for html_path, version in find_installs():
+        html = read(html_path)
+        print(f"VS Code {version}: {html_path}")
+        print("  Neon grid CSS: " + ("applied" if START in html else "not applied"))
+        current = csp_of(html)
+        if current is None:
+            csp_state = "MISSING"
+        elif os.path.isfile(backup_path(version)):
+            same = current == csp_of(read(backup_path(version)))
+            csp_state = "intact (matches original)" if same else "CHANGED from original"
+        else:
+            csp_state = "present (no backup for this version to compare against)"
+        print("  Content-Security-Policy: " + csp_state)
+
+
+def permission_hint():
+    if sys.platform == "win32":
+        return ("Close every VS Code window and try again. If VS Code is installed for all users "
+                "(Program Files), the file needs an Administrator terminal; the per-user installer avoids that.")
+    if sys.platform == "darwin":
+        return ("Allow your terminal app to modify apps (System Settings > Privacy & Security > "
+                "App Management). Do not use sudo.")
+    return "Check who owns the VS Code install folder. Do not use sudo."
+
+
+def main():
+    commands = {"apply": apply, "remove": remove, "status": status}
+    if len(sys.argv) != 2 or sys.argv[1] not in commands:
+        print(__doc__.strip(), file=sys.stderr)
+        sys.exit(2)
+    try:
+        commands[sys.argv[1]]()
+    except PermissionError as e:
+        fail(f"permission denied for {e.filename}. {permission_hint()}")
+
+
+if __name__ == "__main__":
+    main()
