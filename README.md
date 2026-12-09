@@ -7,6 +7,8 @@ Based on `epic-80s-transitions.css` from
 [Awaken the Synth-Dragon](https://github.com/amunrarara/synthdragon-vscode-theme)
 (MIT). This is an independent fork, not the official theme.
 
+![Neon grid scrolling along the bottom of an empty VS Code editor](screenshot.png)
+
 ## What you get
 
 - A neon grid scrolling along the bottom of each editor, drawn with CSS gradients only.
