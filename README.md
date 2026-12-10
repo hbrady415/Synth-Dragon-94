@@ -34,8 +34,6 @@ looks slightly different around it (tabs, fonts, minimap).*
   anything remote or break out of the style block.
 - **Reversible.** `remove` takes the block out again; an untouched copy of the original
   file is kept in `backup/` for each VS Code version.
-- Your employer's IT or security policy may not allow modifying installed applications
-  on work machines. Check before using it there.
 
 ## Requirements
 
