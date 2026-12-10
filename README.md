@@ -30,8 +30,6 @@ Based on `epic-80s-transitions.css` from
   anything remote or break out of the style block.
 - **Reversible.** `remove` takes the block out again; an untouched copy of the original
   file is kept in `backup/` for each VS Code version.
-- Your employer's IT or security policy may not allow modifying installed applications
-  on work machines. Check before using it there.
 
 ## Requirements
 
@@ -92,33 +90,6 @@ Edit `synth-dragon.css` and run `apply` again; it replaces the previous block.
 The grid's tilt and line thickness are tuned together: perspective squeezes lines as
 they recede, and lines thinner than one screen pixel flicker while moving. If you change
 the tilt, keep the far lines at least about 1 pixel thick.
-
-## Forking or contributing without exposing your identity
-
-Git stamps every commit with a name, an email and a time zone, and those are public
-forever once pushed. If your global git settings are for work (work email, work signing
-key), set a separate identity for this repository only before your first commit:
-
-    cd vscode-neon-grid
-    git config user.name "your-handle"
-    git config user.email "your-id+your-handle@users.noreply.github.com"
-    git config commit.gpgsign false
-    git config tag.gpgsign false
-
-- Use the noreply address GitHub shows under Settings > Emails, so commits link to your
-  account without showing a real email. Turning on "Keep my email addresses private" and
-  "Block command line pushes that expose my email" there makes GitHub refuse pushes that
-  would leak it.
-- `commit.gpgsign false` stops git signing these commits with a key from your global
-  settings (often a work key). Set `user.signingkey` to a personal key instead if you
-  want signed commits.
-- These settings apply to this repository only (`.git/config`, which is never pushed).
-  Check them with `git config --local --list` and check a commit with
-  `git log -1 --format='%an <%ae>'` before pushing.
-- To push to a personal GitHub account from a machine signed in to a work one, use an
-  SSH key or personal access token that belongs to the personal account.
-- Keep `backup/` out of the repository (it is in `.gitignore`): it holds a copy of your
-  local VS Code `workbench.html`.
 
 ## Credits
 
