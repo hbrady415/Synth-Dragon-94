@@ -1,0 +1,316 @@
+/* TRIP MODE: a DMT / mushroom / LSD trip through a cyberpunk city. Applied with
+   --trip, on top of synth-dragon.css only. The neon grid is switched off. Go back
+   with any other mode.
+
+   - A rainbow tunnel endlessly zooming toward you behind the code.
+   - Two mandalas turning in opposite directions; where their petals cross they
+     make shifting moire patterns. An all-seeing eye sits in the middle, breathing.
+   - Neon mushrooms floating up through everything, tabs included.
+   - Cyberpunk digital rain falling in thin columns.
+   - Chromatic RGB-split text that drifts round the color wheel, holographic tabs,
+     and the whole window cycling color.
+
+   Safety: nothing strobes. Flash budget at the busiest spot (a corner of a
+   1920x1080 editor): tunnel rings about 1.1 + mandala petals 1.0 + rain 0.25 +
+   mushrooms 0.2 = about 2.5 per second, under the 3 per second limit. Text never moves;
+   everything added is click-through. "Reduce motion" stops all animation. */
+
+@keyframes trip-hue {
+  from { filter: hue-rotate(0deg) saturate(1.8); }
+  to   { filter: hue-rotate(360deg) saturate(1.8); }
+}
+
+/* Tunnel layers fade in and out, peaking at half strength so the mandalas show. */
+@keyframes trip-fade {
+  0%   { opacity: 0; }
+  50%  { opacity: 0.5; }
+  100% { opacity: 0; }
+}
+
+/* ---- Tunnel (inside each editor) ---------------------------------------- */
+
+/* Two copies of a ring pattern zoom from 1x to 2x, half a cycle apart and
+   cross-fading, so the zoom never visibly restarts. 12 s per zoom keeps ring
+   passes to about 1 per second even in the corners of a large editor. The static
+   opacity is what shows when "Reduce motion" stops the animation. */
+.part.editor .monaco-editor .overflow-guard {
+  overflow: clip;
+}
+
+.part.editor .monaco-editor .overflow-guard::before,
+.part.editor .monaco-editor .overflow-guard::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 4;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: 0.25;
+  background: repeating-radial-gradient(
+    circle at 50% 50%,
+    #ff00d4 0 16px, transparent 16px 60px,
+    #00f0ff 60px 76px, transparent 76px 120px
+  );
+  animation:
+    trip-zoom 12s linear infinite,
+    trip-fade 12s linear infinite,
+    trip-hue 7s linear infinite;
+}
+
+.part.editor .monaco-editor .overflow-guard::after {
+  animation-delay: -6s, -6s, -3.5s;
+}
+
+@keyframes trip-zoom {
+  from { transform: scale(1); }
+  to   { transform: scale(2); }
+}
+
+/* Nested editors (peek, inline chat, comments): no second tunnel. */
+.part.editor .monaco-editor .monaco-editor .overflow-guard::before,
+.part.editor .monaco-editor .monaco-editor .overflow-guard::after {
+  content: none;
+}
+
+/* ---- Mandalas and the eye ------------------------------------------------ */
+
+.editor-group-container > .editor-container {
+  position: relative;
+  overflow: clip;
+}
+
+.editor-group-container > .editor-container::before,
+.editor-group-container > .editor-container::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 125vmax;
+  height: 125vmax;
+  transform: translate(-50%, -50%); /* centered even with animation off */
+  z-index: 5;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: 0.4;
+  border-radius: 50%;
+}
+
+/* 24 petals, one turn per 40 s (0.6 petals per second), breathing, with the eye. */
+.editor-group-container > .editor-container::before {
+  background:
+    radial-gradient(circle at 50% 50%, #000 0 15px, transparent 16px),
+    radial-gradient(circle at 50% 50%, #ff00d4 0 20px, #ffe600 21px 28px, #00f0ff 29px 42px, transparent 43px),
+    radial-gradient(ellipse 120px 56px at 50% 50%, #ffffffb0 0 97%, #ff00d4 98% 99%, transparent 100%),
+    repeating-radial-gradient(circle at 50% 50%, transparent 0 70px, #39ff1440 70px 76px, transparent 76px 150px),
+    repeating-conic-gradient(from 0deg at 50% 50%, #ff00d470 0 5deg, transparent 5deg 15deg);
+  animation:
+    trip-turn-a 40s linear infinite,
+    trip-hue 11s linear infinite;
+}
+
+/* 18 petals the other way, one turn per 45 s (0.4 petals per second). */
+.editor-group-container > .editor-container::after {
+  background:
+    repeating-radial-gradient(circle at 50% 50%, transparent 0 40px, #ffe60030 40px 46px, transparent 46px 110px),
+    repeating-conic-gradient(from 10deg at 50% 50%, #00f0ff60 0 6deg, transparent 6deg 20deg);
+  animation:
+    trip-turn-b 45s linear infinite,
+    trip-hue 13s linear infinite reverse;
+}
+
+@keyframes trip-turn-a {
+  0%   { transform: translate(-50%, -50%) rotate(0deg) scale(0.92); }
+  25%  { transform: translate(-50%, -50%) rotate(90deg) scale(1.08); }
+  50%  { transform: translate(-50%, -50%) rotate(180deg) scale(0.92); }
+  75%  { transform: translate(-50%, -50%) rotate(270deg) scale(1.08); }
+  100% { transform: translate(-50%, -50%) rotate(360deg) scale(0.92); }
+}
+
+@keyframes trip-turn-b {
+  0%   { transform: translate(-50%, -50%) rotate(0deg) scale(1.05); }
+  50%  { transform: translate(-50%, -50%) rotate(-180deg) scale(0.95); }
+  100% { transform: translate(-50%, -50%) rotate(-360deg) scale(1.05); }
+}
+
+/* ---- Mushrooms and digital rain (over the whole editor group) ----------- */
+
+/* Keep the floating layers inside the editor group. overflow: clip instead of the
+   base file's clip-path, because clip-path would also cut off hovers and
+   suggestions near the group's edges; overflow does not clip those (VS Code draws
+   them position: fixed). */
+.editor-group-container {
+  clip-path: none;
+  overflow: clip;
+}
+
+/* The two grid layers become mushrooms (::before) and rain (::after). */
+.editor-group-container::before,
+.editor-group-container::after {
+  top: 0;
+  bottom: auto;
+  left: 0;
+  right: 0;
+  z-index: 7;
+  transform: none;
+  -webkit-mask-image: none;
+  mask-image: none;
+  mix-blend-mode: screen;
+  background-size: auto;
+}
+
+/* Mushrooms: two per 220px tile, magenta and cyan caps with white spots, rising one
+   tile every 22 s. */
+.editor-group-container::before {
+  height: calc(100% + 220px);
+  opacity: 0.5;
+  background-image:
+    /* mushroom 1 (magenta) */
+    radial-gradient(circle at 50px 60px, #fff 0 4px, transparent 5px),
+    radial-gradient(circle at 68px 56px, #fff 0 3px, transparent 4px),
+    radial-gradient(circle at 60px 70px, #fff 0 3px, transparent 4px),
+    radial-gradient(ellipse 36px 24px at 60px 72px, #ff00d4 0 98%, transparent 100%),
+    radial-gradient(ellipse 10px 26px at 60px 98px, #ffd6f5 0 96%, transparent 100%),
+    /* mushroom 2 (cyan) */
+    radial-gradient(circle at 156px 152px, #fff 0 4px, transparent 5px),
+    radial-gradient(circle at 174px 150px, #fff 0 3px, transparent 4px),
+    radial-gradient(circle at 166px 163px, #fff 0 3px, transparent 4px),
+    radial-gradient(ellipse 32px 22px at 165px 165px, #00f0ff 0 98%, transparent 100%),
+    radial-gradient(ellipse 9px 24px at 165px 190px, #d6fbff 0 96%, transparent 100%);
+  background-size: 220px 220px;
+  animation:
+    trip-rise 22s linear infinite,
+    trip-hue-glow 9s linear infinite;
+  animation-delay: 0s, 0s;
+}
+
+/* Same as trip-hue, plus a neon glow (a filter animation replaces any static
+   filter, so the glow has to live in the keyframes). */
+@keyframes trip-hue-glow {
+  from { filter: hue-rotate(0deg) saturate(1.8) drop-shadow(0 0 6px #ff00d4); }
+  to   { filter: hue-rotate(360deg) saturate(1.8) drop-shadow(0 0 6px #ff00d4); }
+}
+
+@keyframes trip-rise {
+  from { transform: translateY(0); }
+  to   { transform: translateY(-220px); }
+}
+
+/* Digital rain: dashes falling in 3px columns every 26px, 40px per second, so a
+   dash passes any point every 4 s. */
+.editor-group-container::after {
+  top: -160px;
+  height: calc(100% + 160px);
+  opacity: 0.55;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0 60px, #39ff1400 60px, #39ff14 100px, transparent 100px 160px
+  );
+  -webkit-mask-image: repeating-linear-gradient(to right, #000 0 3px, transparent 3px 26px);
+  mask-image: repeating-linear-gradient(to right, #000 0 3px, transparent 3px 26px);
+  animation:
+    trip-rain 4s linear infinite,
+    trip-hue 15s linear infinite reverse;
+}
+
+@keyframes trip-rain {
+  from { transform: translateY(0); }
+  to   { transform: translateY(160px); }
+}
+
+/* ---- Text, cursor, tooltip ------------------------------------------------ */
+
+/* Chromatic aberration: a magenta ghost to the left, a cyan one to the right.
+   Static, so it costs nothing per frame; the hue drift is a GPU filter. */
+.part.editor .monaco-editor .view-lines {
+  text-shadow: -1.5px 0 #ff00d4a0, 1.5px 0 #00f0ffa0;
+  animation: trip-hue 5s linear infinite;
+}
+
+.part.editor .monaco-editor .margin-view-overlays .line-numbers {
+  animation: trip-hue 3s linear infinite reverse;
+}
+
+.monaco-editor .cursor {
+  animation: trip-cursor 0.5s infinite linear;
+}
+
+@keyframes trip-cursor {
+  0%   { box-shadow: 0 0 6px 0 #ff00d4; }
+  100% { box-shadow: 0 0 34px 6px #00f0ff; }
+}
+
+.monaco-editor .selected-text {
+  box-shadow: 0 0 50px 10px #39ff1460;
+}
+
+.monaco-editor .monaco-hover::after {
+  background-image: linear-gradient(
+    to right,
+    #ff00d4, #ffe600, #39ff14, #00f0ff, #8a2aff,
+    #ff00d4, #ffe600, #39ff14, #00f0ff, #8a2aff, #ff00d4
+  );
+}
+
+/* ---- The rest of the window --------------------------------------------- */
+
+/* Holographic tabs: an iridescent sheen sliding across every tab. */
+.tabs-container > .tab,
+.tabs-container > .tab.active {
+  background-image: linear-gradient(
+    115deg,
+    #ff00d455, #00f0ff55, #39ff1455, #ffe60055, #8a2aff55,
+    #ff00d455, #00f0ff55, #39ff1455, #ffe60055, #8a2aff55, #ff00d455
+  );
+  background-size: 200% 100%;
+  animation: trip-sheen 3s linear infinite;
+}
+
+@keyframes trip-sheen {
+  from { background-position: 0 0; }
+  to   { background-position: 100% 0; }
+}
+
+.monaco-workbench .part.statusbar {
+  background-image: linear-gradient(
+    to right,
+    #ff00d488, #00f0ff88, #39ff1488, #ffe60088, #8a2aff88,
+    #ff00d488, #00f0ff88, #39ff1488, #ffe60088, #8a2aff88, #ff00d488
+  ) !important;
+  background-size: 200% 100% !important;
+  text-shadow: 0 0 3px #000, 0 0 2px #000;
+  animation: trip-sheen 4s linear infinite;
+}
+
+/* Only pop-up-free elements get the color filter (see maximal mode). */
+.monaco-workbench .part.activitybar,
+.monaco-workbench .part.titlebar,
+.monaco-workbench .part.sidebar .monaco-list-rows,
+.monaco-workbench .part.auxiliarybar .monaco-list-rows,
+.monaco-workbench .part.panel .xterm-screen {
+  animation: trip-hue 6s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .editor-group-container::before,
+  .editor-group-container::after,
+  .editor-group-container > .editor-container::before,
+  .editor-group-container > .editor-container::after,
+  .part.editor .monaco-editor .overflow-guard::before,
+  .part.editor .monaco-editor .overflow-guard::after,
+  .part.editor .monaco-editor .view-lines,
+  .part.editor .monaco-editor .margin-view-overlays .line-numbers,
+  .monaco-editor .cursor,
+  .tabs-container > .tab,
+  .tabs-container > .tab.active,
+  .monaco-workbench .part.statusbar,
+  .monaco-workbench .part.activitybar,
+  .monaco-workbench .part.titlebar,
+  .monaco-workbench .part.sidebar .monaco-list-rows,
+  .monaco-workbench .part.auxiliarybar .monaco-list-rows,
+  .monaco-workbench .part.panel .xterm-screen {
+    animation: none;
+  }
+}

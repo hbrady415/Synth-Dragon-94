@@ -1,0 +1,95 @@
+/* MELTDOWN MODE. Layered on top of synth-dragon.css, synth-dragon-intense.css and
+   synth-dragon-chaos.css only when applied with --meltdown. Go back with --chaos,
+   --intense or plain `apply`.
+
+   On purpose distracting: checkerboard grid, faster striped lava, fast-cycling
+   colors everywhere. Text never moves, so clicking and selecting still line up.
+
+   The one rule kept from the other modes: nothing strobes. Colors shift and things
+   move, but no large area flips brightness more than 3 times per second. The OS
+   "Reduce motion" setting turns all of it off. */
+
+/* Grid: the cells between the lines are filled with an alternating pink/cyan
+   checkerboard. Its tile is 96px (two cells), the same distance the layers move
+   per cycle, so the loop stays seamless. The two layers are half a cycle (one
+   cell) apart, so their checkerboards are inverted and the cells swap color as
+   the layers cross-fade, about once a second. */
+.editor-group-container::before,
+.editor-group-container::after {
+  background-image:
+    linear-gradient(to bottom, #ff2a9d90 4px, transparent 4px),
+    linear-gradient(to right, #00f0ff70 3px, transparent 3px),
+    repeating-conic-gradient(#ff2a9d38 0 25%, #00f0ff30 0 50%);
+  background-size: 48px 48px, 48px 48px, 96px 96px;
+  animation:
+    synthgrid-move 0.9s linear infinite,
+    synthgrid-fade 0.9s linear infinite,
+    intense-rainbow 2s linear infinite;
+}
+
+.editor-group-container::before {
+  animation-delay: -0.45s, -0.45s, 0s;
+}
+
+/* Lava lamp: brighter, about twice as fast, and the second layer gets faint
+   diagonal stripes that spin and drift along with its blobs. */
+.editor-group-container > .editor-container::before,
+.editor-group-container > .editor-container::after {
+  opacity: 0.42;
+}
+
+.editor-group-container > .editor-container::before {
+  animation:
+    chaos-lava-a 8s ease-in-out infinite alternate,
+    chaos-hue 5s linear infinite;
+}
+
+.editor-group-container > .editor-container::after {
+  background:
+    radial-gradient(closest-side, #8a2aff 0%, #8a2aff00 100%) 80% 75% / 36% 38% no-repeat,
+    radial-gradient(closest-side, #2aff8a 0%, #2aff8a00 100%) 25% 60% / 28% 30% no-repeat,
+    radial-gradient(closest-side, #ff3b3b 0%, #ff3b3b00 100%) 60% 15% / 30% 26% no-repeat,
+    repeating-linear-gradient(45deg, #ff2a9d22 0 18px, transparent 18px 54px);
+  animation:
+    chaos-lava-b 11s ease-in-out infinite alternate,
+    chaos-hue 6s linear infinite reverse;
+}
+
+/* Syntax colors: full trip around the color wheel every 6 s instead of 20 s. */
+.part.editor .monaco-editor .view-lines {
+  animation: chaos-hue 6s linear infinite;
+}
+
+/* Line numbers cycle the opposite way. Only the numbers: the git change markers
+   in the gutter keep their real colors. */
+.part.editor .monaco-editor .margin-view-overlays .line-numbers {
+  animation: chaos-hue 4s linear infinite reverse;
+}
+
+/* Every tab gets the sliding rainbow stripe, not just the active one. The .active
+   selector is listed so it overrides chaos mode's slower active-tab stripe. */
+.tabs-container > .tab,
+.tabs-container > .tab.active {
+  background-image: linear-gradient(
+    to right,
+    #ff2a2a, #ff9a00, #f6ff00, #2aff6a, #00e0ff, #5a5aff, #d42aff,
+    #ff2a2a, #ff9a00, #f6ff00, #2aff6a, #00e0ff, #5a5aff, #d42aff, #ff2a2a
+  );
+  background-size: 200% 3px;
+  background-position: 0 100%;
+  background-repeat: no-repeat;
+  animation: chaos-tab 1s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .editor-group-container::before,
+  .editor-group-container::after,
+  .editor-group-container > .editor-container::before,
+  .editor-group-container > .editor-container::after,
+  .part.editor .monaco-editor .view-lines,
+  .part.editor .monaco-editor .margin-view-overlays .line-numbers,
+  .tabs-container > .tab,
+  .tabs-container > .tab.active {
+    animation: none;
+  }
+}

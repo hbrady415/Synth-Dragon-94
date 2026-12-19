@@ -1,7 +1,9 @@
 # VS Code Neon Grid
 
-A scrolling synthwave grid and neon glow effects for VS Code, applied with a small
-Python script instead of a CSS-loader extension. Works with any color theme.
+A scrolling synthwave grid and neon glow effects for VS Code, plus a set of optional
+animated modes up to full psychedelic scenes like [True DMT](#true-dmt---true-dmt),
+applied with a small Python script instead of a CSS-loader extension. Works with any
+color theme.
 
 Based on `epic-80s-transitions.css` from
 [Awaken the Synth-Dragon](https://github.com/amunrarara/synthdragon-vscode-theme)
@@ -13,7 +15,46 @@ Based on `epic-80s-transitions.css` from
 is rendered from this repository's `synth-dragon.css` in a mock editor, so VS Code itself
 looks slightly different around it (tabs, fonts, minimap).*
 
-## What you get
+## Modes
+
+Besides the normal look, the script can apply one of several optional modes, from a
+faster rainbow grid to all-out scenes that push the GPU. Every one is plain CSS in
+this folder. See [MODES.md](MODES.md) for the full list, what each one does, its
+side effects and its tuning dials, and `previews/` for an animation of each.
+
+### True DMT (`--true-dmt`)
+
+![True DMT: a stone staircase climbing into a green portal inside a rainbow sphere, endless spiral staircases turning on either side, and a girl with an umbrella walking up into the light](previews/true-dmt-preview.gif)
+
+The centerpiece mode. A straight stone staircase climbs the middle of the editor into
+a swirling green portal, inside a huge rainbow sphere that turns and breathes. On each
+side an endless spiral staircase winds inward forever, the two mirroring each other
+and turning opposite ways. A girl with an umbrella, drawn like a watercolor
+silhouette, walks up the stairs and fades into the light. Everything scales with the
+screen, and it runs smoothly.
+
+    python3 -I synth-dragon.py apply --true-dmt
+
+### More modes
+
+    python3 -I synth-dragon.py apply --steampunk   # any mode from MODES.md
+
+| | |
+|---|---|
+| `--steampunk` ![steampunk](previews/steampunk-preview.gif) | `--tesla` ![Tesla 98](previews/tesla-preview.gif) |
+| `--singularity` ![singularity](previews/singularity-preview.gif) | `--dmt-2013-nolag` ![DMT 2013 nolag](previews/dmt-2013-nolag-preview.gif) |
+
+- The all-out modes (singularity and everything built on it, including True DMT) are
+  heavy on the GPU and battery. `--singularity-max`, `--dmt-2013` and `--dmt-2013-2`
+  lag on purpose; `--dmt-2013-nolag` and `--true-dmt` are smooth. Singularity max and
+  the DMT modes have load dials at the top of their files.
+- In the all-out modes the centerpiece draws over code and over pop-ups (suggestions,
+  hovers) in the middle of the editor. They are for show more than for work.
+- No mode flashes more than 3 times per second at any spot (the WCAG seizure-safety
+  limit), and every animation stops when the OS "Reduce motion" setting is on.
+  These are still busy, fast-moving effects; skip them if motion bothers you.
+
+## What you get in the normal mode
 
 - A neon grid scrolling along the bottom of each editor, drawn with CSS gradients only.
 - Glowing cursor, glowing selection, pulsing tooltips, highlighted active line number.
@@ -28,12 +69,15 @@ looks slightly different around it (tabs, fonts, minimap).*
 - **VS Code updates undo it.** Run `apply` again after each update.
 - **VS Code's Content-Security-Policy is left intact.** Loader extensions such as
   "Custom CSS and JS Loader" delete it; this script refuses to run if it is missing.
-- **Only plain CSS, from one local file.** No JavaScript, no network requests, no
-  settings. The script refuses CSS containing `<`, backslashes, `@import`, `url(`,
-  `image(`, `image-set(`, `src(`, network URLs or `expression(`, so the file cannot load
+- **Only plain CSS, from local files next to the script** (`synth-dragon.css`, plus
+  the chosen mode's files). No JavaScript, no network requests, no settings. The
+  script refuses CSS containing `<`, backslashes, `@import`, `url(`,
+  `image(`, `image-set(`, `src(`, network URLs or `expression(`, so the files cannot load
   anything remote or break out of the style block.
 - **Reversible.** `remove` takes the block out again; an untouched copy of the original
   file is kept in `backup/` for each VS Code version.
+- Your employer's IT or security policy may not allow modifying installed applications
+  on work machines. Check before using it there.
 
 ## Requirements
 
@@ -90,7 +134,8 @@ bundle on macOS):
 
 ## Customizing
 
-Edit `synth-dragon.css` and run `apply` again; it replaces the previous block.
+Edit `synth-dragon.css` (or a mode's file) and run `apply` again with the same mode;
+it replaces the previous block.
 The grid's tilt and line thickness are tuned together: perspective squeezes lines as
 they recede, and lines thinner than one screen pixel flicker while moving. If you change
 the tilt, keep the far lines at least about 1 pixel thick.
@@ -128,4 +173,5 @@ key), set a separate identity for this repository only before your first commit:
   Synthwave '84 and Fluoromachine themes. MIT licensed; see `LICENSE`.
 - Changes in this fork: removed the remote Google Fonts import and an invisible
   animated element that covered code and blocked clicks, fixed hidden tooltips catching
-  clicks, added the scrolling grid, reduced-motion support, and the apply script.
+  clicks, added the scrolling grid, reduced-motion support, the apply script, and the
+  optional modes (all original to this fork).

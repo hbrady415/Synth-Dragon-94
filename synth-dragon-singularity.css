@@ -1,0 +1,543 @@
+/* SINGULARITY MODE: every mode at once, falling into a black hole. Applied with
+   --singularity, on top of synth-dragon.css only. Go back with any other mode
+   (`apply` alone is the plain theme), from a terminal if VS Code is hard to use.
+
+   Built to load the GPU, not to stutter: everything that moves is a transform,
+   opacity, filter or backdrop-filter animation, which the GPU compositor runs on
+   its own thread, so it stays smooth even while VS Code is busy. The load comes
+   from size and stacking: about a dozen editor-sized layers, most of them blended,
+   four with animated color filters (two with glow), and a color warp that re-filters the
+   whole editor area every frame.
+
+   Tuned to the limit on an M4 iMac: a full-screen editor at 2560x1440 Retina
+   holds a steady 60 fps (measured in Chrome). One more full-size filter drops it
+   to about 57 fps, and a breathing blur on the black hole to about 52, so the
+   wormhole, beams and rain take their color from the warp instead of filters of
+   their own.
+
+   Layers, back to front:
+   - Synthwave floor: tall rainbow grid with glowing disco tiles.
+   - Black hole: an accretion swirl of lava, petals and a white-hot photon ring,
+     breathing in and out of focus.
+   - Wormhole: rainbow rings rushing outward forever.
+   - Disco beams sweeping from the top edge.
+   - Mushrooms and steam rising.
+   - Two meshing brass gears, cycling through the rainbow.
+   - A lightning storm striking from the top.
+   - Digital rain over the whole editor area, tabs included.
+   - A color warp over all of it: everything slowly cycles round the color wheel,
+     so colors mean nothing in this mode (errors are not reliably red).
+
+   Kept from every other mode:
+   - Nothing strobes. Flash budget at the busiest spot: lightning 1 + wormhole
+     0.5 + black hole petals 0.4 + beams 0.33 + rain 0.25 + mushrooms/steam 0.15
+     = 2.6 per second; at the floor, grid 0.83 replaces the lightning. Under the
+     3 per second limit. Bolts change shape only while dark.
+   - Text never moves, and everything added is click-through.
+   - "Reduce motion" stops all of it. */
+
+@keyframes sing-hue {
+  from { filter: hue-rotate(0deg) saturate(2); }
+  to   { filter: hue-rotate(360deg) saturate(2); }
+}
+
+/* A filter animation replaces any static filter, so glows live in the keyframes. */
+@keyframes sing-hue-glow {
+  from { filter: hue-rotate(0deg) saturate(2) drop-shadow(0 0 8px #ff2a9d); }
+  to   { filter: hue-rotate(360deg) saturate(2) drop-shadow(0 0 8px #ff2a9d); }
+}
+
+@keyframes sing-turn {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+/* ---- Synthwave floor ------------------------------------------------------ */
+
+/* Tall (capped at 640px so lines never get thinner than a pixel on 1x
+   monitors), rainbow lines, and a glowing tile in every cell (the same tile on both cross-fading layers, so tiles never swap color).
+   2.4 s per cycle: 0.83 lines pass any point per second. */
+.editor-group-container::before,
+.editor-group-container::after {
+  height: calc(min(100%, 640px) + 96px);
+  background-image:
+    linear-gradient(to bottom, #ff2a9dd0 5px, transparent 5px),
+    linear-gradient(to right, #00f0ffb0 4px, transparent 4px),
+    radial-gradient(circle at 50% 50%, #ff2a9d58 0, #00f0ff30 70%);
+  background-size: 48px 48px, 48px 48px, 48px 48px;
+  -webkit-mask-image: linear-gradient(to top, #000 0%, #000 60%, transparent 100%);
+  mask-image: linear-gradient(to top, #000 0%, #000 60%, transparent 100%);
+  animation:
+    synthgrid-move 2.4s linear infinite,
+    synthgrid-fade 2.4s linear infinite,
+    sing-hue-glow 3s linear infinite;
+}
+
+.editor-group-container::before {
+  animation-delay: -1.2s, -1.2s, 0s;
+}
+
+/* ---- Black hole and wormhole (one pair per editor group) ------------------- */
+
+.editor-group-container > .editor-container {
+  position: relative;
+  overflow: clip;
+}
+
+.editor-group-container > .editor-container::before,
+.editor-group-container > .editor-container::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 125vmax;
+  height: 125vmax;
+  transform: translate(-50%, -50%); /* centered even with animation off */
+  z-index: 5;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  border-radius: 50%;
+}
+
+/* The hole itself is left empty (screen blending cannot darken, and a dark disc
+   would hide code); the photon ring and the swirl around it make the shape.
+   16 petals per 40 s turn: 0.4 per second. Its colors go round every 8 s. */
+.editor-group-container > .editor-container::before {
+  opacity: 0.5;
+  background:
+    radial-gradient(circle at 50% 50%, transparent 0 44px, #ffffff 47px 51px, #ffcf6a 54px, transparent 62px),
+    radial-gradient(circle at 50% 50%, transparent 0 58px, #ff6a00a0 64px, #ff00d440 110px, transparent 190px),
+    radial-gradient(closest-side, #ff3b3b90, transparent) 62% 38% / 22% 18% no-repeat,
+    radial-gradient(closest-side, #8a2aff90, transparent) 34% 64% / 26% 20% no-repeat,
+    radial-gradient(closest-side, #2aff8a70, transparent) 70% 70% / 18% 24% no-repeat,
+    repeating-radial-gradient(circle at 50% 50%, transparent 0 70px, #39ff1440 70px 76px, transparent 76px 150px),
+    repeating-conic-gradient(from 0deg at 50% 50%, #ff00d470 0 6deg, transparent 6deg 22.5deg),
+    repeating-conic-gradient(from 0deg at 50% 50%, #ff8a0040 0deg, transparent 50deg 180deg);
+  animation:
+    sing-swirl 40s linear infinite,
+    sing-hue 8s linear infinite;
+}
+
+@keyframes sing-swirl {
+  from { transform: translate(-50%, -50%) rotate(0deg); }
+  to   { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
+/* Wormhole: rings spaced so that doubling the size lands every ring exactly on
+   the next ring but one, so the 1x -> 2x zoom loops without a visible restart.
+   One loop per 4 s: 2 rings pass any point per loop, 0.5 per second. */
+.editor-group-container > .editor-container::after {
+  opacity: 0.4;
+  background: radial-gradient(circle at 50% 50%, transparent 0 5px, #ff00d400 6.0px, #ff00d4b0 6.3px 6.6px, #ff00d400 7.0px, #00f0ff00 8.5px, #00f0ffb0 8.9px 9.3px, #00f0ff00 9.8px, #ff00d400 12.0px, #ff00d4b0 12.6px 13.2px, #ff00d400 13.9px, #00f0ff00 17.0px, #00f0ffb0 17.8px 18.7px, #00f0ff00 19.7px, #ff00d400 24.0px, #ff00d4b0 25.2px 26.4px, #ff00d400 27.8px, #00f0ff00 33.9px, #00f0ffb0 35.6px 37.3px, #00f0ff00 39.4px, #ff00d400 48.0px, #ff00d4b0 50.4px 52.8px, #ff00d400 55.7px, #00f0ff00 67.9px, #00f0ffb0 71.3px 74.7px, #00f0ff00 78.7px, #ff00d400 96.0px, #ff00d4b0 100.8px 105.6px, #ff00d400 111.4px, #00f0ff00 135.8px, #00f0ffb0 142.6px 149.3px, #00f0ff00 157.5px, #ff00d400 192.0px, #ff00d4b0 201.6px 211.2px, #ff00d400 222.7px, #00f0ff00 271.5px, #00f0ffb0 285.1px 298.7px, #00f0ff00 315.0px, #ff00d400 384.0px, #ff00d4b0 403.2px 422.4px, #ff00d400 445.4px, #00f0ff00 543.1px, #00f0ffb0 570.2px 597.4px, #00f0ff00 629.9px, #ff00d400 768.0px, #ff00d4b0 806.4px 844.8px, #ff00d400 890.9px, #00f0ff00 1086.1px, #00f0ffb0 1140.4px 1194.7px, #00f0ff00 1259.9px, #ff00d400 1536.0px, #ff00d4b0 1612.8px 1689.6px, #ff00d400 1781.8px, #00f0ff00 2172.2px, #00f0ffb0 2280.8px 2389.5px, #00f0ff00 2519.8px, #ff00d400 3072.0px, #ff00d4b0 3225.6px 3379.2px, #ff00d400 3563.5px, #00f0ff00 4344.5px, #00f0ffb0 4561.7px 4778.9px, #00f0ff00 5039.6px, #ff00d400 6144.0px, #ff00d4b0 6451.2px 6758.4px, #ff00d400 7127.0px, transparent 0);
+  animation: sing-zoom 4s linear infinite;
+}
+
+@keyframes sing-zoom {
+  0% { transform: translate(-50%, -50%) scale(1.0000); }
+  12.5% { transform: translate(-50%, -50%) scale(1.0905); }
+  25% { transform: translate(-50%, -50%) scale(1.1892); }
+  37.5% { transform: translate(-50%, -50%) scale(1.2968); }
+  50% { transform: translate(-50%, -50%) scale(1.4142); }
+  62.5% { transform: translate(-50%, -50%) scale(1.5422); }
+  75% { transform: translate(-50%, -50%) scale(1.6818); }
+  87.5% { transform: translate(-50%, -50%) scale(1.8340); }
+  100% { transform: translate(-50%, -50%) scale(2.0000); }
+}
+
+/* ---- Disco beams, mushrooms and steam (one set per editor group) ---------- */
+
+/* Beams from the top edge: 4 beams, one turn per 12 s, 0.33 per second. Sized in
+   vmax so the square always covers the editor whatever its shape. */
+.editor-group-container > .editor-container > .editor-instance::before {
+  content: '';
+  position: absolute;
+  top: -100vmax;
+  left: calc(50% - 100vmax);
+  width: 200vmax;
+  height: 200vmax;
+  z-index: 6;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  background: repeating-conic-gradient(
+    from 0deg at 50% 50%,
+    transparent 0deg 38deg, #00f0ff48 40deg 50deg, transparent 52deg 128deg,
+    #ff2a9d48 130deg 140deg, transparent 142deg 180deg
+  );
+  animation: sing-turn 12s linear infinite;
+}
+
+/* Mushrooms and steam puffs in one 300px tile, rising one tile every 30 s. */
+.editor-group-container > .editor-container > .editor-instance::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: calc(100% + 300px);
+  z-index: 7;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: 0.5;
+  background-image:
+    /* magenta mushroom */
+    radial-gradient(circle at 50px 60px, #fff 0 4px, transparent 5px),
+    radial-gradient(circle at 68px 56px, #fff 0 3px, transparent 4px),
+    radial-gradient(circle at 60px 70px, #fff 0 3px, transparent 4px),
+    radial-gradient(ellipse 36px 24px at 60px 72px, #ff00d4 0 98%, transparent 100%),
+    radial-gradient(ellipse 10px 26px at 60px 98px, #ffd6f5 0 96%, transparent 100%),
+    /* cyan mushroom */
+    radial-gradient(circle at 206px 202px, #fff 0 4px, transparent 5px),
+    radial-gradient(circle at 224px 200px, #fff 0 3px, transparent 4px),
+    radial-gradient(circle at 216px 213px, #fff 0 3px, transparent 4px),
+    radial-gradient(ellipse 32px 22px at 215px 215px, #00f0ff 0 98%, transparent 100%),
+    radial-gradient(ellipse 9px 24px at 215px 240px, #d6fbff 0 96%, transparent 100%),
+    /* steam */
+    radial-gradient(ellipse 70px 45px at 130px 255px, #fff4e070, transparent),
+    radial-gradient(ellipse 55px 40px at 250px 110px, #fff4e060, transparent),
+    radial-gradient(ellipse 80px 50px at 150px 150px, #fff4e050, transparent);
+  background-size: 300px 300px;
+  animation:
+    sing-rise 30s linear infinite,
+    sing-hue-glow 9s linear infinite;
+}
+
+@keyframes sing-rise {
+  from { transform: translateY(0); }
+  to   { transform: translateY(-300px); }
+}
+
+/* ---- Gears (one pair per code editor) ------------------------------------- */
+
+/* Direct children of an editor pane only, so peek views, inline chat and other
+   editors nested inside an editor get none. Teeth pass any point 0.3 times per
+   second (24 teeth per 80 s; 14 teeth per 46.7 s on the small one, so they mesh). */
+.part.editor .editor-instance > .monaco-editor::before,
+.part.editor .editor-instance > .monaco-editor::after {
+  content: '';
+  position: absolute;
+  z-index: 5;
+  pointer-events: none;
+  opacity: 0.55;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle closest-side, #2a1808 0 16%, transparent 17%),
+    radial-gradient(circle closest-side, #e0a84a 0 30%, transparent 31%),
+    radial-gradient(circle closest-side, transparent 0 60%, #7a4a1c 61% 72%, transparent 73%),
+    radial-gradient(circle closest-side, #4a2f12 0 80%, transparent 81%),
+    repeating-conic-gradient(#b87333 0 var(--tooth), transparent var(--tooth) calc(var(--tooth) * 2));
+  -webkit-mask-image: radial-gradient(circle closest-side, #000 98%, transparent 100%);
+  mask-image: radial-gradient(circle closest-side, #000 98%, transparent 100%);
+}
+
+.part.editor .editor-instance > .monaco-editor::before {
+  --tooth: 7.5deg; /* 24 teeth */
+  width: 480px;
+  height: 480px;
+  right: -140px;
+  bottom: -140px;
+  animation:
+    sing-turn 80s linear infinite,
+    sing-hue 6s linear infinite;
+}
+
+.part.editor .editor-instance > .monaco-editor::after {
+  --tooth: 12.857deg; /* 14 teeth */
+  width: 280px;
+  height: 280px;
+  right: 200px; /* centers 340px apart on each axis: the teeth interlock */
+  bottom: 200px;
+  animation:
+    sing-turn 46.667s linear infinite reverse,
+    sing-hue 6s linear infinite;
+}
+
+/* ---- Lightning storm (inside each code editor) ---------------------------- */
+
+/* The steampunk max storm: two layers, each striking once per 2 s, half a cycle
+   apart, cycling through four bolt patterns and switching only while dark. Only
+   the code editor directly inside an editor pane gets one: diff halves, merge
+   panes, multi-diff files and chat code blocks each run their own clock, and
+   several storms out of step would add up to more than 3 flashes per second.
+   Peek views, inline chat and comments are nested deeper, so they get none.
+   overflow: clip keeps the bolts' joins (just above the top) hidden and can never
+   make the editor scrollable. */
+.part.editor .monaco-editor .overflow-guard {
+  overflow: clip;
+}
+
+.part.editor .editor-instance > .monaco-editor > .overflow-guard::before,
+.part.editor .editor-instance > .monaco-editor > .overflow-guard::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 6;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: 0;
+  background: linear-gradient(to bottom, #ffffff 0%, #f0e6ff 35%, #b48cff 70%, #6a3cff 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 45%, transparent 70%);
+  mask-image: linear-gradient(to bottom, #000 45%, transparent 70%);
+}
+
+.part.editor .editor-instance > .monaco-editor > .overflow-guard::before {
+  clip-path: polygon(13.0% -2.0%, 12.1% 4.1%, 14.2% 9.2%, 11.5% 13.4%, 17.2% 19.4%, 12.2% 22.5%, 15.7% 25.9%, 16.3% 30.8%, 12.3% 35.3%, 7.3% 35.6%, calc(12.3% + 3px) 35.3%, calc(16.3% + 3px) 30.8%, calc(15.7% + 3px) 25.9%, calc(12.2% + 3px) 22.5%, calc(17.2% + 3px) 19.4%, 20.8% 25.2%, 21.5% 29.0%, 18.2% 32.6%, 25.0% 36.0%, 19.4% 39.5%, 16.4% 40.9%, calc(19.4% + 3px) 39.5%, calc(25.0% + 3px) 36.0%, calc(18.2% + 3px) 32.6%, calc(21.5% + 3px) 29.0%, calc(20.8% + 3px) 25.2%, 20.8% 29.6%, 15.9% 35.8%, 17.9% 40.8%, 20.3% 47.5%, 17.2% 51.8%, 14.4% 52.0%, calc(17.2% + 7px) 51.8%, calc(20.3% + 7px) 47.5%, calc(17.9% + 7px) 40.8%, calc(15.9% + 7px) 35.8%, calc(20.8% + 7px) 29.6%, calc(20.8% + 7px) 25.2%, calc(17.2% + 7px) 19.4%, calc(11.5% + 7px) 13.4%, calc(14.2% + 7px) 9.2%, calc(12.1% + 7px) 4.1%, calc(13.0% + 7px) -2.0%, 26.9% -2.0%, 32.8% 4.5%, 29.0% 10.2%, 30.0% 15.1%, 27.6% 19.9%, 21.6% 24.9%, 25.0% 29.8%, 26.4% 30.9%, calc(25.0% + 3px) 29.8%, calc(21.6% + 3px) 24.9%, calc(27.6% + 3px) 19.9%, calc(30.0% + 3px) 15.1%, 30.9% 20.0%, 27.1% 26.2%, 27.5% 30.4%, 23.9% 35.8%, 25.2% 42.3%, 20.8% 48.3%, calc(25.2% + 7px) 42.3%, calc(23.9% + 7px) 35.8%, calc(27.5% + 7px) 30.4%, calc(27.1% + 7px) 26.2%, calc(30.9% + 7px) 20.0%, calc(30.0% + 7px) 15.1%, calc(29.0% + 7px) 10.2%, calc(32.8% + 7px) 4.5%, calc(26.9% + 7px) -2.0%, 53.7% -2.0%, 55.9% 3.7%, 51.9% 9.1%, 48.4% 15.7%, 50.0% 21.2%, 45.2% 25.4%, 48.6% 29.5%, 48.1% 33.6%, 51.3% 36.2%, calc(48.1% + 3px) 33.6%, calc(48.6% + 3px) 29.5%, calc(45.2% + 3px) 25.4%, 45.4% 31.3%, 44.1% 35.6%, 42.5% 42.3%, 46.8% 47.9%, 50.0% 48.5%, calc(46.8% + 7px) 47.9%, calc(42.5% + 7px) 42.3%, calc(44.1% + 7px) 35.6%, calc(45.4% + 7px) 31.3%, calc(45.2% + 7px) 25.4%, calc(50.0% + 7px) 21.2%, calc(48.4% + 7px) 15.7%, calc(51.9% + 7px) 9.1%, calc(55.9% + 7px) 3.7%, calc(53.7% + 7px) -2.0%, 65.5% -2.0%, 66.1% 4.6%, 65.0% 9.8%, 65.2% 14.3%, 65.5% 18.7%, 58.5% 23.4%, 65.4% 28.1%, 61.1% 29.7%, calc(65.4% + 3px) 28.1%, calc(58.5% + 3px) 23.4%, calc(65.5% + 3px) 18.7%, calc(65.2% + 3px) 14.3%, 65.4% 19.9%, 65.7% 24.2%, 64.1% 27.4%, 69.9% 32.1%, 63.3% 32.9%, calc(69.9% + 3px) 32.1%, calc(64.1% + 3px) 27.4%, calc(65.7% + 3px) 24.2%, calc(65.4% + 3px) 19.9%, 60.2% 25.9%, 65.0% 30.3%, 60.9% 34.6%, 55.7% 41.0%, 53.5% 45.1%, 52.8% 52.1%, 50.6% 57.5%, 48.8% 59.0%, calc(50.6% + 7px) 57.5%, calc(52.8% + 7px) 52.1%, calc(53.5% + 7px) 45.1%, calc(55.7% + 7px) 41.0%, calc(60.9% + 7px) 34.6%, calc(65.0% + 7px) 30.3%, calc(60.2% + 7px) 25.9%, calc(65.4% + 7px) 19.9%, calc(65.2% + 7px) 14.3%, calc(65.0% + 7px) 9.8%, calc(66.1% + 7px) 4.6%, calc(65.5% + 7px) -2.0%, 92.8% -2.0%, 87.7% 3.5%, 82.9% 8.1%, 82.7% 14.1%, 78.2% 21.1%, 79.2% 25.3%, 82.3% 29.4%, 76.4% 32.0%, calc(82.3% + 3px) 29.4%, calc(79.2% + 3px) 25.3%, calc(78.2% + 3px) 21.1%, 81.3% 25.3%, 84.6% 29.4%, 86.4% 36.1%, 86.8% 42.0%, 87.1% 46.7%, 86.6% 50.1%, calc(87.1% + 7px) 46.7%, calc(86.8% + 7px) 42.0%, calc(86.4% + 7px) 36.1%, calc(84.6% + 7px) 29.4%, calc(81.3% + 7px) 25.3%, calc(78.2% + 7px) 21.1%, calc(82.7% + 7px) 14.1%, calc(82.9% + 7px) 8.1%, calc(87.7% + 7px) 3.5%, calc(92.8% + 7px) -2.0%);
+  animation:
+    sing-storm-a 8s steps(1, end) infinite,
+    sing-strike 2s linear infinite;
+}
+
+.part.editor .editor-instance > .monaco-editor > .overflow-guard::after {
+  clip-path: polygon(22.1% -2.0%, 26.0% 4.0%, 24.2% 10.8%, 29.9% 15.3%, 24.2% 21.7%, 26.7% 26.3%, 20.9% 30.9%, 25.3% 35.3%, 21.5% 39.4%, calc(25.3% + 3px) 35.3%, calc(20.9% + 3px) 30.9%, calc(26.7% + 3px) 26.3%, calc(24.2% + 3px) 21.7%, 22.3% 27.5%, 17.6% 31.7%, 17.2% 36.5%, 22.4% 43.1%, 21.7% 48.2%, 27.7% 53.2%, 27.0% 56.3%, calc(27.7% + 7px) 53.2%, calc(21.7% + 7px) 48.2%, calc(22.4% + 7px) 43.1%, calc(17.2% + 7px) 36.5%, calc(17.6% + 7px) 31.7%, calc(22.3% + 7px) 27.5%, calc(24.2% + 7px) 21.7%, calc(29.9% + 7px) 15.3%, calc(24.2% + 7px) 10.8%, calc(26.0% + 7px) 4.0%, calc(22.1% + 7px) -2.0%, 32.8% -2.0%, 35.7% 4.6%, 30.3% 9.2%, 33.2% 12.5%, 33.2% 16.3%, 38.9% 20.2%, 33.2% 23.2%, calc(38.9% + 3px) 20.2%, calc(33.2% + 3px) 16.3%, calc(33.2% + 3px) 12.5%, calc(30.3% + 3px) 9.2%, 27.8% 15.3%, 33.5% 20.5%, 33.5% 26.8%, 34.2% 33.4%, 37.7% 37.8%, 40.5% 41.1%, 37.9% 44.3%, 39.5% 48.6%, 38.7% 49.6%, calc(39.5% + 3px) 48.6%, calc(37.9% + 3px) 44.3%, calc(40.5% + 3px) 41.1%, calc(37.7% + 3px) 37.8%, calc(34.2% + 3px) 33.4%, 34.6% 39.5%, 29.5% 46.0%, 27.1% 48.7%, calc(29.5% + 7px) 46.0%, calc(34.6% + 7px) 39.5%, calc(34.2% + 7px) 33.4%, calc(33.5% + 7px) 26.8%, calc(33.5% + 7px) 20.5%, calc(27.8% + 7px) 15.3%, calc(30.3% + 7px) 9.2%, calc(35.7% + 7px) 4.6%, calc(32.8% + 7px) -2.0%, 56.3% -2.0%, 60.2% 2.2%, 57.0% 8.1%, 56.9% 12.2%, 59.5% 16.6%, 64.5% 20.8%, 69.3% 21.2%, calc(64.5% + 3px) 20.8%, calc(59.5% + 3px) 16.6%, calc(56.9% + 3px) 12.2%, calc(57.0% + 3px) 8.1%, 57.2% 14.8%, 59.4% 20.6%, 62.9% 26.7%, 68.3% 32.5%, 65.6% 38.2%, 67.9% 44.0%, 66.1% 48.8%, 71.5% 53.9%, calc(66.1% + 7px) 48.8%, calc(67.9% + 7px) 44.0%, calc(65.6% + 7px) 38.2%, calc(68.3% + 7px) 32.5%, calc(62.9% + 7px) 26.7%, calc(59.4% + 7px) 20.6%, calc(57.2% + 7px) 14.8%, calc(57.0% + 7px) 8.1%, calc(60.2% + 7px) 2.2%, calc(56.3% + 7px) -2.0%, 75.5% -2.0%, 69.8% 4.4%, 74.9% 10.4%, 71.3% 15.2%, 66.2% 21.0%, 61.6% 24.6%, 59.0% 28.5%, 54.7% 32.9%, 59.9% 37.0%, 63.2% 37.2%, calc(59.9% + 3px) 37.0%, calc(54.7% + 3px) 32.9%, calc(59.0% + 3px) 28.5%, calc(61.6% + 3px) 24.6%, calc(66.2% + 3px) 21.0%, 66.4% 26.5%, 60.7% 32.5%, 66.0% 38.3%, 63.2% 44.6%, 62.6% 49.5%, 68.0% 53.8%, 69.9% 57.1%, 64.4% 59.4%, calc(69.9% + 3px) 57.1%, calc(68.0% + 3px) 53.8%, calc(62.6% + 3px) 49.5%, calc(63.2% + 3px) 44.6%, 59.0% 50.1%, 64.3% 50.2%, calc(59.0% + 7px) 50.1%, calc(63.2% + 7px) 44.6%, calc(66.0% + 7px) 38.3%, calc(60.7% + 7px) 32.5%, calc(66.4% + 7px) 26.5%, calc(66.2% + 7px) 21.0%, calc(71.3% + 7px) 15.2%, calc(74.9% + 7px) 10.4%, calc(69.8% + 7px) 4.4%, calc(75.5% + 7px) -2.0%, 95% -2.0%, 90.7% 3.4%, 95.0% 9.7%, 93.3% 15.9%, 88.4% 20.9%, 90.6% 25.4%, 84.9% 29.6%, 85.8% 33.4%, calc(84.9% + 3px) 29.6%, calc(90.6% + 3px) 25.4%, calc(88.4% + 3px) 20.9%, 83.7% 26.3%, 79.8% 29.8%, 80.0% 34.6%, 75.0% 39.6%, 71.5% 42.4%, calc(75.0% + 3px) 39.6%, calc(80.0% + 3px) 34.6%, calc(79.8% + 3px) 29.8%, calc(83.7% + 3px) 26.3%, 88.1% 32.6%, 86.8% 38.6%, 91.5% 43.2%, 89.3% 48.3%, calc(91.5% + 7px) 43.2%, calc(86.8% + 7px) 38.6%, calc(88.1% + 7px) 32.6%, calc(83.7% + 7px) 26.3%, calc(88.4% + 7px) 20.9%, calc(93.3% + 7px) 15.9%, calc(95.0% + 7px) 9.7%, calc(90.7% + 7px) 3.4%, calc(95% + 7px) -2.0%);
+  animation:
+    sing-storm-b 8s steps(1, end) infinite,
+    sing-strike 2s linear infinite;
+  animation-delay: -1s, -1s;
+}
+
+@keyframes sing-storm-a {
+  0%   { clip-path: polygon(13.0% -2.0%, 12.1% 4.1%, 14.2% 9.2%, 11.5% 13.4%, 17.2% 19.4%, 12.2% 22.5%, 15.7% 25.9%, 16.3% 30.8%, 12.3% 35.3%, 7.3% 35.6%, calc(12.3% + 3px) 35.3%, calc(16.3% + 3px) 30.8%, calc(15.7% + 3px) 25.9%, calc(12.2% + 3px) 22.5%, calc(17.2% + 3px) 19.4%, 20.8% 25.2%, 21.5% 29.0%, 18.2% 32.6%, 25.0% 36.0%, 19.4% 39.5%, 16.4% 40.9%, calc(19.4% + 3px) 39.5%, calc(25.0% + 3px) 36.0%, calc(18.2% + 3px) 32.6%, calc(21.5% + 3px) 29.0%, calc(20.8% + 3px) 25.2%, 20.8% 29.6%, 15.9% 35.8%, 17.9% 40.8%, 20.3% 47.5%, 17.2% 51.8%, 14.4% 52.0%, calc(17.2% + 7px) 51.8%, calc(20.3% + 7px) 47.5%, calc(17.9% + 7px) 40.8%, calc(15.9% + 7px) 35.8%, calc(20.8% + 7px) 29.6%, calc(20.8% + 7px) 25.2%, calc(17.2% + 7px) 19.4%, calc(11.5% + 7px) 13.4%, calc(14.2% + 7px) 9.2%, calc(12.1% + 7px) 4.1%, calc(13.0% + 7px) -2.0%, 26.9% -2.0%, 32.8% 4.5%, 29.0% 10.2%, 30.0% 15.1%, 27.6% 19.9%, 21.6% 24.9%, 25.0% 29.8%, 26.4% 30.9%, calc(25.0% + 3px) 29.8%, calc(21.6% + 3px) 24.9%, calc(27.6% + 3px) 19.9%, calc(30.0% + 3px) 15.1%, 30.9% 20.0%, 27.1% 26.2%, 27.5% 30.4%, 23.9% 35.8%, 25.2% 42.3%, 20.8% 48.3%, calc(25.2% + 7px) 42.3%, calc(23.9% + 7px) 35.8%, calc(27.5% + 7px) 30.4%, calc(27.1% + 7px) 26.2%, calc(30.9% + 7px) 20.0%, calc(30.0% + 7px) 15.1%, calc(29.0% + 7px) 10.2%, calc(32.8% + 7px) 4.5%, calc(26.9% + 7px) -2.0%, 53.7% -2.0%, 55.9% 3.7%, 51.9% 9.1%, 48.4% 15.7%, 50.0% 21.2%, 45.2% 25.4%, 48.6% 29.5%, 48.1% 33.6%, 51.3% 36.2%, calc(48.1% + 3px) 33.6%, calc(48.6% + 3px) 29.5%, calc(45.2% + 3px) 25.4%, 45.4% 31.3%, 44.1% 35.6%, 42.5% 42.3%, 46.8% 47.9%, 50.0% 48.5%, calc(46.8% + 7px) 47.9%, calc(42.5% + 7px) 42.3%, calc(44.1% + 7px) 35.6%, calc(45.4% + 7px) 31.3%, calc(45.2% + 7px) 25.4%, calc(50.0% + 7px) 21.2%, calc(48.4% + 7px) 15.7%, calc(51.9% + 7px) 9.1%, calc(55.9% + 7px) 3.7%, calc(53.7% + 7px) -2.0%, 65.5% -2.0%, 66.1% 4.6%, 65.0% 9.8%, 65.2% 14.3%, 65.5% 18.7%, 58.5% 23.4%, 65.4% 28.1%, 61.1% 29.7%, calc(65.4% + 3px) 28.1%, calc(58.5% + 3px) 23.4%, calc(65.5% + 3px) 18.7%, calc(65.2% + 3px) 14.3%, 65.4% 19.9%, 65.7% 24.2%, 64.1% 27.4%, 69.9% 32.1%, 63.3% 32.9%, calc(69.9% + 3px) 32.1%, calc(64.1% + 3px) 27.4%, calc(65.7% + 3px) 24.2%, calc(65.4% + 3px) 19.9%, 60.2% 25.9%, 65.0% 30.3%, 60.9% 34.6%, 55.7% 41.0%, 53.5% 45.1%, 52.8% 52.1%, 50.6% 57.5%, 48.8% 59.0%, calc(50.6% + 7px) 57.5%, calc(52.8% + 7px) 52.1%, calc(53.5% + 7px) 45.1%, calc(55.7% + 7px) 41.0%, calc(60.9% + 7px) 34.6%, calc(65.0% + 7px) 30.3%, calc(60.2% + 7px) 25.9%, calc(65.4% + 7px) 19.9%, calc(65.2% + 7px) 14.3%, calc(65.0% + 7px) 9.8%, calc(66.1% + 7px) 4.6%, calc(65.5% + 7px) -2.0%, 92.8% -2.0%, 87.7% 3.5%, 82.9% 8.1%, 82.7% 14.1%, 78.2% 21.1%, 79.2% 25.3%, 82.3% 29.4%, 76.4% 32.0%, calc(82.3% + 3px) 29.4%, calc(79.2% + 3px) 25.3%, calc(78.2% + 3px) 21.1%, 81.3% 25.3%, 84.6% 29.4%, 86.4% 36.1%, 86.8% 42.0%, 87.1% 46.7%, 86.6% 50.1%, calc(87.1% + 7px) 46.7%, calc(86.8% + 7px) 42.0%, calc(86.4% + 7px) 36.1%, calc(84.6% + 7px) 29.4%, calc(81.3% + 7px) 25.3%, calc(78.2% + 7px) 21.1%, calc(82.7% + 7px) 14.1%, calc(82.9% + 7px) 8.1%, calc(87.7% + 7px) 3.5%, calc(92.8% + 7px) -2.0%); }
+  25%  { clip-path: polygon(7.8% -2.0%, 5.7% 2.6%, 1.1% 9.5%, 1% 16.1%, 2.6% 21.0%, 5.4% 26.8%, 2.3% 30.7%, 1% 34.5%, 1% 38.7%, 1% 42.1%, 1% 42.4%, calc(1% + 3px) 42.1%, calc(1% + 3px) 38.7%, calc(1% + 3px) 34.5%, calc(2.3% + 3px) 30.7%, calc(5.4% + 3px) 26.8%, 9.6% 31.5%, 8.9% 36.5%, 4.4% 42.3%, 8.2% 48.2%, 7.1% 54.5%, 2.2% 57.7%, calc(7.1% + 7px) 54.5%, calc(8.2% + 7px) 48.2%, calc(4.4% + 7px) 42.3%, calc(8.9% + 7px) 36.5%, calc(9.6% + 7px) 31.5%, calc(5.4% + 7px) 26.8%, calc(2.6% + 7px) 21.0%, calc(1% + 7px) 16.1%, calc(1.1% + 7px) 9.5%, calc(5.7% + 7px) 2.6%, calc(7.8% + 7px) -2.0%, 26.4% -2.0%, 23.0% 4.5%, 20.0% 9.3%, 14.7% 15.9%, 13.2% 19.8%, 8.7% 23.1%, 8.6% 27.9%, 4.7% 31.0%, calc(8.6% + 3px) 27.9%, calc(8.7% + 3px) 23.1%, calc(13.2% + 3px) 19.8%, calc(14.7% + 3px) 15.9%, 10.9% 21.2%, 12.3% 25.4%, 12.3% 32.3%, 8.8% 37.1%, 8.2% 42.5%, 13.7% 48.9%, 9.4% 54.0%, 4.9% 59.2%, calc(9.4% + 7px) 54.0%, calc(13.7% + 7px) 48.9%, calc(8.2% + 7px) 42.5%, calc(8.8% + 7px) 37.1%, calc(12.3% + 7px) 32.3%, calc(12.3% + 7px) 25.4%, calc(10.9% + 7px) 21.2%, calc(14.7% + 7px) 15.9%, calc(20.0% + 7px) 9.3%, calc(23.0% + 7px) 4.5%, calc(26.4% + 7px) -2.0%, 51.1% -2.0%, 52.0% 4.8%, 48.1% 9.9%, 46.1% 12.9%, 40.4% 16.3%, 41.9% 20.3%, calc(40.4% + 3px) 16.3%, calc(46.1% + 3px) 12.9%, calc(48.1% + 3px) 9.9%, 47.5% 16.7%, 41.7% 22.7%, 37.9% 27.5%, 32.5% 32.4%, 37.6% 37.0%, 33.4% 40.1%, 33.9% 44.3%, 39.5% 44.6%, calc(33.9% + 3px) 44.3%, calc(33.4% + 3px) 40.1%, calc(37.6% + 3px) 37.0%, calc(32.5% + 3px) 32.4%, 32.7% 37.5%, 26.9% 43.5%, 25.2% 48.2%, 25.9% 53.3%, 29.9% 58.7%, calc(25.9% + 7px) 53.3%, calc(25.2% + 7px) 48.2%, calc(26.9% + 7px) 43.5%, calc(32.7% + 7px) 37.5%, calc(32.5% + 7px) 32.4%, calc(37.9% + 7px) 27.5%, calc(41.7% + 7px) 22.7%, calc(47.5% + 7px) 16.7%, calc(48.1% + 7px) 9.9%, calc(52.0% + 7px) 4.8%, calc(51.1% + 7px) -2.0%, 63.9% -2.0%, 68.7% 4.0%, 66.4% 8.2%, 73.1% 12.5%, 74.5% 15.9%, 81.1% 19.1%, 77.7% 20.0%, calc(81.1% + 3px) 19.1%, calc(74.5% + 3px) 15.9%, calc(73.1% + 3px) 12.5%, calc(66.4% + 3px) 8.2%, 66.4% 12.3%, 65.7% 19.2%, 68.5% 25.0%, 73.9% 29.0%, 73.0% 35.6%, 77.4% 39.7%, 73.2% 46.3%, 76.5% 50.9%, 72.1% 55.3%, 66.6% 60.1%, 64.3% 61.2%, calc(66.6% + 7px) 60.1%, calc(72.1% + 7px) 55.3%, calc(76.5% + 7px) 50.9%, calc(73.2% + 7px) 46.3%, calc(77.4% + 7px) 39.7%, calc(73.0% + 7px) 35.6%, calc(73.9% + 7px) 29.0%, calc(68.5% + 7px) 25.0%, calc(65.7% + 7px) 19.2%, calc(66.4% + 7px) 12.3%, calc(66.4% + 7px) 8.2%, calc(68.7% + 7px) 4.0%, calc(63.9% + 7px) -2.0%, 85.9% -2.0%, 86.3% 4.5%, 91.7% 11.4%, 88.8% 16.3%, 92.3% 20.3%, 96.7% 22.4%, calc(92.3% + 3px) 20.3%, calc(88.8% + 3px) 16.3%, calc(91.7% + 3px) 11.4%, 96.1% 17.0%, 95.7% 22.6%, 91.2% 27.5%, 94.4% 33.0%, 97% 37.1%, 97% 43.9%, 91.0% 49.6%, 94.6% 50.8%, calc(91.0% + 7px) 49.6%, calc(97% + 7px) 43.9%, calc(97% + 7px) 37.1%, calc(94.4% + 7px) 33.0%, calc(91.2% + 7px) 27.5%, calc(95.7% + 7px) 22.6%, calc(96.1% + 7px) 17.0%, calc(91.7% + 7px) 11.4%, calc(86.3% + 7px) 4.5%, calc(85.9% + 7px) -2.0%); }
+  50%  { clip-path: polygon(3% -2.0%, 1% 3.1%, 3.7% 7.8%, 7.7% 13.9%, 4.8% 20.8%, 9.1% 24.0%, 14.9% 27.7%, 21.6% 31.4%, 24.3% 34.2%, calc(21.6% + 3px) 31.4%, calc(14.9% + 3px) 27.7%, calc(9.1% + 3px) 24.0%, calc(4.8% + 3px) 20.8%, 1% 25.3%, 2.4% 29.9%, 1% 34.1%, 1% 36.2%, calc(1% + 3px) 34.1%, calc(2.4% + 3px) 29.9%, calc(1% + 3px) 25.3%, 3.8% 31.4%, 7.9% 36.8%, 7.8% 41.6%, 4.0% 46.0%, 1.1% 52.1%, 1% 57.5%, 1% 58.1%, calc(1% + 7px) 57.5%, calc(1.1% + 7px) 52.1%, calc(4.0% + 7px) 46.0%, calc(7.8% + 7px) 41.6%, calc(7.9% + 7px) 36.8%, calc(3.8% + 7px) 31.4%, calc(1% + 7px) 25.3%, calc(4.8% + 7px) 20.8%, calc(7.7% + 7px) 13.9%, calc(3.7% + 7px) 7.8%, calc(1% + 7px) 3.1%, calc(3% + 7px) -2.0%, 25.4% -2.0%, 31.4% 3.1%, 26.9% 8.5%, 31.8% 14.3%, 34.9% 21.2%, 40.3% 27.9%, 40.6% 32.5%, 38.5% 37.3%, 33.3% 41.5%, 36.6% 46.3%, 40.1% 49.3%, 44.4% 53.7%, calc(40.1% + 3px) 49.3%, calc(36.6% + 3px) 46.3%, calc(33.3% + 3px) 41.5%, calc(38.5% + 3px) 37.3%, 37.7% 42.3%, 40.2% 48.4%, 43.6% 53.7%, 49.1% 58.6%, calc(43.6% + 7px) 53.7%, calc(40.2% + 7px) 48.4%, calc(37.7% + 7px) 42.3%, calc(38.5% + 7px) 37.3%, calc(40.6% + 7px) 32.5%, calc(40.3% + 7px) 27.9%, calc(34.9% + 7px) 21.2%, calc(31.8% + 7px) 14.3%, calc(26.9% + 7px) 8.5%, calc(31.4% + 7px) 3.1%, calc(25.4% + 7px) -2.0%, 43.1% -2.0%, 42.5% 4.7%, 42.4% 10.1%, 42.4% 15.3%, 41.0% 20.2%, 39.1% 24.3%, 41.3% 26.8%, calc(39.1% + 3px) 24.3%, calc(41.0% + 3px) 20.2%, calc(42.4% + 3px) 15.3%, 41.7% 22.0%, 44.3% 28.1%, 37.9% 31.2%, 43.7% 35.0%, 45.3% 39.1%, 42.1% 41.6%, calc(45.3% + 3px) 39.1%, calc(43.7% + 3px) 35.0%, calc(37.9% + 3px) 31.2%, calc(44.3% + 3px) 28.1%, 38.9% 32.7%, 44.2% 38.2%, 49.0% 43.1%, 47.3% 49.6%, 48.8% 51.5%, calc(47.3% + 7px) 49.6%, calc(49.0% + 7px) 43.1%, calc(44.2% + 7px) 38.2%, calc(38.9% + 7px) 32.7%, calc(44.3% + 7px) 28.1%, calc(41.7% + 7px) 22.0%, calc(42.4% + 7px) 15.3%, calc(42.4% + 7px) 10.1%, calc(42.5% + 7px) 4.7%, calc(43.1% + 7px) -2.0%, 74.9% -2.0%, 70.8% 4.5%, 68.6% 10.1%, 64.1% 16.8%, 62.8% 21.8%, 60.0% 26.5%, 64.9% 32.1%, 63.6% 36.5%, 65.4% 40.0%, 60.8% 43.7%, 67.1% 45.0%, calc(60.8% + 3px) 43.7%, calc(65.4% + 3px) 40.0%, calc(63.6% + 3px) 36.5%, calc(64.9% + 3px) 32.1%, 68.3% 37.1%, 73.7% 43.0%, 68.1% 47.2%, 62.5% 53.3%, 59.9% 60.1%, 57.7% 62.2%, calc(59.9% + 7px) 60.1%, calc(62.5% + 7px) 53.3%, calc(68.1% + 7px) 47.2%, calc(73.7% + 7px) 43.0%, calc(68.3% + 7px) 37.1%, calc(64.9% + 7px) 32.1%, calc(60.0% + 7px) 26.5%, calc(62.8% + 7px) 21.8%, calc(64.1% + 7px) 16.8%, calc(68.6% + 7px) 10.1%, calc(70.8% + 7px) 4.5%, calc(74.9% + 7px) -2.0%, 86.2% -2.0%, 91.6% 2.8%, 94.0% 9.5%, 94.8% 16.2%, 93.5% 20.9%, 95.0% 26.5%, 97% 31.4%, 91.4% 35.7%, 96.4% 40.1%, 97% 43.7%, 95.1% 48.1%, 91.7% 51.9%, 93.1% 55.0%, calc(91.7% + 3px) 51.9%, calc(95.1% + 3px) 48.1%, calc(97% + 3px) 43.7%, calc(96.4% + 3px) 40.1%, 95.2% 46.2%, 97% 52.5%, 97% 57.7%, 97% 62.0%, calc(97% + 7px) 57.7%, calc(97% + 7px) 52.5%, calc(95.2% + 7px) 46.2%, calc(96.4% + 7px) 40.1%, calc(91.4% + 7px) 35.7%, calc(97% + 7px) 31.4%, calc(95.0% + 7px) 26.5%, calc(93.5% + 7px) 20.9%, calc(94.8% + 7px) 16.2%, calc(94.0% + 7px) 9.5%, calc(91.6% + 7px) 2.8%, calc(86.2% + 7px) -2.0%); }
+  75%  { clip-path: polygon(4.2% -2.0%, 3.9% 4.8%, 2.7% 11.1%, 1% 17.8%, 2.5% 24.5%, 1% 29.4%, 1.3% 35.5%, 1% 39.3%, 4.2% 44.2%, 3.0% 47.5%, 1.5% 49.4%, calc(3.0% + 3px) 47.5%, calc(4.2% + 3px) 44.2%, calc(1% + 3px) 39.3%, calc(1.3% + 3px) 35.5%, 6.4% 39.9%, 3.5% 45.3%, 1.2% 50.2%, calc(3.5% + 7px) 45.3%, calc(6.4% + 7px) 39.9%, calc(1.3% + 7px) 35.5%, calc(1% + 7px) 29.4%, calc(2.5% + 7px) 24.5%, calc(1% + 7px) 17.8%, calc(2.7% + 7px) 11.1%, calc(3.9% + 7px) 4.8%, calc(4.2% + 7px) -2.0%, 22.3% -2.0%, 26.7% 2.4%, 23.4% 7.4%, 20.5% 14.4%, 16.1% 20.4%, 11.8% 25.9%, 13.0% 32.3%, 13.6% 38.6%, 17.0% 42.2%, 12.6% 46.8%, 18.6% 50.3%, 15.5% 53.7%, calc(18.6% + 3px) 50.3%, calc(12.6% + 3px) 46.8%, calc(17.0% + 3px) 42.2%, calc(13.6% + 3px) 38.6%, 10.3% 45.4%, 7.4% 48.6%, 4.4% 53.1%, 7.8% 57.4%, 10.0% 59.3%, calc(7.8% + 3px) 57.4%, calc(4.4% + 3px) 53.1%, calc(7.4% + 3px) 48.6%, calc(10.3% + 3px) 45.4%, 13.0% 52.0%, 11.8% 58.2%, 14.0% 63.3%, calc(11.8% + 7px) 58.2%, calc(13.0% + 7px) 52.0%, calc(10.3% + 7px) 45.4%, calc(13.6% + 7px) 38.6%, calc(13.0% + 7px) 32.3%, calc(11.8% + 7px) 25.9%, calc(16.1% + 7px) 20.4%, calc(20.5% + 7px) 14.4%, calc(23.4% + 7px) 7.4%, calc(26.7% + 7px) 2.4%, calc(22.3% + 7px) -2.0%, 52.0% -2.0%, 49.1% 3.6%, 53.2% 9.9%, 51.3% 14.0%, 53.5% 20.3%, 53.1% 27.2%, 47.6% 32.5%, 52.7% 38.0%, 46.8% 44.8%, 42.6% 50.6%, 43.0% 55.4%, 43.6% 60.4%, 46.8% 63.9%, 41.5% 68.1%, 40.1% 69.8%, calc(41.5% + 3px) 68.1%, calc(46.8% + 3px) 63.9%, calc(43.6% + 3px) 60.4%, calc(43.0% + 3px) 55.4%, 45.0% 61.2%, 41.6% 63.2%, calc(45.0% + 7px) 61.2%, calc(43.0% + 7px) 55.4%, calc(42.6% + 7px) 50.6%, calc(46.8% + 7px) 44.8%, calc(52.7% + 7px) 38.0%, calc(47.6% + 7px) 32.5%, calc(53.1% + 7px) 27.2%, calc(53.5% + 7px) 20.3%, calc(51.3% + 7px) 14.0%, calc(53.2% + 7px) 9.9%, calc(49.1% + 7px) 3.6%, calc(52.0% + 7px) -2.0%, 73.0% -2.0%, 78.5% 3.1%, 79.4% 9.9%, 84.8% 15.1%, 86.6% 18.5%, 82.5% 22.9%, 77.1% 26.8%, 79.1% 27.7%, calc(77.1% + 3px) 26.8%, calc(82.5% + 3px) 22.9%, calc(86.6% + 3px) 18.5%, calc(84.8% + 3px) 15.1%, 83.4% 21.2%, 86.6% 26.7%, 83.2% 33.0%, 78.3% 37.8%, 83.1% 43.1%, 83.7% 49.0%, 80.2% 49.3%, calc(83.7% + 7px) 49.0%, calc(83.1% + 7px) 43.1%, calc(78.3% + 7px) 37.8%, calc(83.2% + 7px) 33.0%, calc(86.6% + 7px) 26.7%, calc(83.4% + 7px) 21.2%, calc(84.8% + 7px) 15.1%, calc(79.4% + 7px) 9.9%, calc(78.5% + 7px) 3.1%, calc(73.0% + 7px) -2.0%, 91.5% -2.0%, 95.3% 3.0%, 97% 7.4%, 97% 14.2%, 97% 18.9%, 93.2% 25.7%, 90.7% 32.5%, 87.5% 35.6%, 88.3% 38.7%, 86.6% 42.5%, 93.4% 46.8%, 88.7% 49.5%, calc(93.4% + 3px) 46.8%, calc(86.6% + 3px) 42.5%, calc(88.3% + 3px) 38.7%, calc(87.5% + 3px) 35.6%, calc(90.7% + 3px) 32.5%, 93.5% 38.3%, 93.1% 43.2%, 93.7% 48.8%, 94.3% 53.4%, 92.4% 55.6%, calc(94.3% + 7px) 53.4%, calc(93.7% + 7px) 48.8%, calc(93.1% + 7px) 43.2%, calc(93.5% + 7px) 38.3%, calc(90.7% + 7px) 32.5%, calc(93.2% + 7px) 25.7%, calc(97% + 7px) 18.9%, calc(97% + 7px) 14.2%, calc(97% + 7px) 7.4%, calc(95.3% + 7px) 3.0%, calc(91.5% + 7px) -2.0%); }
+  100% { clip-path: polygon(4.2% -2.0%, 3.9% 4.8%, 2.7% 11.1%, 1% 17.8%, 2.5% 24.5%, 1% 29.4%, 1.3% 35.5%, 1% 39.3%, 4.2% 44.2%, 3.0% 47.5%, 1.5% 49.4%, calc(3.0% + 3px) 47.5%, calc(4.2% + 3px) 44.2%, calc(1% + 3px) 39.3%, calc(1.3% + 3px) 35.5%, 6.4% 39.9%, 3.5% 45.3%, 1.2% 50.2%, calc(3.5% + 7px) 45.3%, calc(6.4% + 7px) 39.9%, calc(1.3% + 7px) 35.5%, calc(1% + 7px) 29.4%, calc(2.5% + 7px) 24.5%, calc(1% + 7px) 17.8%, calc(2.7% + 7px) 11.1%, calc(3.9% + 7px) 4.8%, calc(4.2% + 7px) -2.0%, 22.3% -2.0%, 26.7% 2.4%, 23.4% 7.4%, 20.5% 14.4%, 16.1% 20.4%, 11.8% 25.9%, 13.0% 32.3%, 13.6% 38.6%, 17.0% 42.2%, 12.6% 46.8%, 18.6% 50.3%, 15.5% 53.7%, calc(18.6% + 3px) 50.3%, calc(12.6% + 3px) 46.8%, calc(17.0% + 3px) 42.2%, calc(13.6% + 3px) 38.6%, 10.3% 45.4%, 7.4% 48.6%, 4.4% 53.1%, 7.8% 57.4%, 10.0% 59.3%, calc(7.8% + 3px) 57.4%, calc(4.4% + 3px) 53.1%, calc(7.4% + 3px) 48.6%, calc(10.3% + 3px) 45.4%, 13.0% 52.0%, 11.8% 58.2%, 14.0% 63.3%, calc(11.8% + 7px) 58.2%, calc(13.0% + 7px) 52.0%, calc(10.3% + 7px) 45.4%, calc(13.6% + 7px) 38.6%, calc(13.0% + 7px) 32.3%, calc(11.8% + 7px) 25.9%, calc(16.1% + 7px) 20.4%, calc(20.5% + 7px) 14.4%, calc(23.4% + 7px) 7.4%, calc(26.7% + 7px) 2.4%, calc(22.3% + 7px) -2.0%, 52.0% -2.0%, 49.1% 3.6%, 53.2% 9.9%, 51.3% 14.0%, 53.5% 20.3%, 53.1% 27.2%, 47.6% 32.5%, 52.7% 38.0%, 46.8% 44.8%, 42.6% 50.6%, 43.0% 55.4%, 43.6% 60.4%, 46.8% 63.9%, 41.5% 68.1%, 40.1% 69.8%, calc(41.5% + 3px) 68.1%, calc(46.8% + 3px) 63.9%, calc(43.6% + 3px) 60.4%, calc(43.0% + 3px) 55.4%, 45.0% 61.2%, 41.6% 63.2%, calc(45.0% + 7px) 61.2%, calc(43.0% + 7px) 55.4%, calc(42.6% + 7px) 50.6%, calc(46.8% + 7px) 44.8%, calc(52.7% + 7px) 38.0%, calc(47.6% + 7px) 32.5%, calc(53.1% + 7px) 27.2%, calc(53.5% + 7px) 20.3%, calc(51.3% + 7px) 14.0%, calc(53.2% + 7px) 9.9%, calc(49.1% + 7px) 3.6%, calc(52.0% + 7px) -2.0%, 73.0% -2.0%, 78.5% 3.1%, 79.4% 9.9%, 84.8% 15.1%, 86.6% 18.5%, 82.5% 22.9%, 77.1% 26.8%, 79.1% 27.7%, calc(77.1% + 3px) 26.8%, calc(82.5% + 3px) 22.9%, calc(86.6% + 3px) 18.5%, calc(84.8% + 3px) 15.1%, 83.4% 21.2%, 86.6% 26.7%, 83.2% 33.0%, 78.3% 37.8%, 83.1% 43.1%, 83.7% 49.0%, 80.2% 49.3%, calc(83.7% + 7px) 49.0%, calc(83.1% + 7px) 43.1%, calc(78.3% + 7px) 37.8%, calc(83.2% + 7px) 33.0%, calc(86.6% + 7px) 26.7%, calc(83.4% + 7px) 21.2%, calc(84.8% + 7px) 15.1%, calc(79.4% + 7px) 9.9%, calc(78.5% + 7px) 3.1%, calc(73.0% + 7px) -2.0%, 91.5% -2.0%, 95.3% 3.0%, 97% 7.4%, 97% 14.2%, 97% 18.9%, 93.2% 25.7%, 90.7% 32.5%, 87.5% 35.6%, 88.3% 38.7%, 86.6% 42.5%, 93.4% 46.8%, 88.7% 49.5%, calc(93.4% + 3px) 46.8%, calc(86.6% + 3px) 42.5%, calc(88.3% + 3px) 38.7%, calc(87.5% + 3px) 35.6%, calc(90.7% + 3px) 32.5%, 93.5% 38.3%, 93.1% 43.2%, 93.7% 48.8%, 94.3% 53.4%, 92.4% 55.6%, calc(94.3% + 7px) 53.4%, calc(93.7% + 7px) 48.8%, calc(93.1% + 7px) 43.2%, calc(93.5% + 7px) 38.3%, calc(90.7% + 7px) 32.5%, calc(93.2% + 7px) 25.7%, calc(97% + 7px) 18.9%, calc(97% + 7px) 14.2%, calc(97% + 7px) 7.4%, calc(95.3% + 7px) 3.0%, calc(91.5% + 7px) -2.0%); }
+}
+
+@keyframes sing-storm-b {
+  0%   { clip-path: polygon(22.1% -2.0%, 26.0% 4.0%, 24.2% 10.8%, 29.9% 15.3%, 24.2% 21.7%, 26.7% 26.3%, 20.9% 30.9%, 25.3% 35.3%, 21.5% 39.4%, calc(25.3% + 3px) 35.3%, calc(20.9% + 3px) 30.9%, calc(26.7% + 3px) 26.3%, calc(24.2% + 3px) 21.7%, 22.3% 27.5%, 17.6% 31.7%, 17.2% 36.5%, 22.4% 43.1%, 21.7% 48.2%, 27.7% 53.2%, 27.0% 56.3%, calc(27.7% + 7px) 53.2%, calc(21.7% + 7px) 48.2%, calc(22.4% + 7px) 43.1%, calc(17.2% + 7px) 36.5%, calc(17.6% + 7px) 31.7%, calc(22.3% + 7px) 27.5%, calc(24.2% + 7px) 21.7%, calc(29.9% + 7px) 15.3%, calc(24.2% + 7px) 10.8%, calc(26.0% + 7px) 4.0%, calc(22.1% + 7px) -2.0%, 32.8% -2.0%, 35.7% 4.6%, 30.3% 9.2%, 33.2% 12.5%, 33.2% 16.3%, 38.9% 20.2%, 33.2% 23.2%, calc(38.9% + 3px) 20.2%, calc(33.2% + 3px) 16.3%, calc(33.2% + 3px) 12.5%, calc(30.3% + 3px) 9.2%, 27.8% 15.3%, 33.5% 20.5%, 33.5% 26.8%, 34.2% 33.4%, 37.7% 37.8%, 40.5% 41.1%, 37.9% 44.3%, 39.5% 48.6%, 38.7% 49.6%, calc(39.5% + 3px) 48.6%, calc(37.9% + 3px) 44.3%, calc(40.5% + 3px) 41.1%, calc(37.7% + 3px) 37.8%, calc(34.2% + 3px) 33.4%, 34.6% 39.5%, 29.5% 46.0%, 27.1% 48.7%, calc(29.5% + 7px) 46.0%, calc(34.6% + 7px) 39.5%, calc(34.2% + 7px) 33.4%, calc(33.5% + 7px) 26.8%, calc(33.5% + 7px) 20.5%, calc(27.8% + 7px) 15.3%, calc(30.3% + 7px) 9.2%, calc(35.7% + 7px) 4.6%, calc(32.8% + 7px) -2.0%, 56.3% -2.0%, 60.2% 2.2%, 57.0% 8.1%, 56.9% 12.2%, 59.5% 16.6%, 64.5% 20.8%, 69.3% 21.2%, calc(64.5% + 3px) 20.8%, calc(59.5% + 3px) 16.6%, calc(56.9% + 3px) 12.2%, calc(57.0% + 3px) 8.1%, 57.2% 14.8%, 59.4% 20.6%, 62.9% 26.7%, 68.3% 32.5%, 65.6% 38.2%, 67.9% 44.0%, 66.1% 48.8%, 71.5% 53.9%, calc(66.1% + 7px) 48.8%, calc(67.9% + 7px) 44.0%, calc(65.6% + 7px) 38.2%, calc(68.3% + 7px) 32.5%, calc(62.9% + 7px) 26.7%, calc(59.4% + 7px) 20.6%, calc(57.2% + 7px) 14.8%, calc(57.0% + 7px) 8.1%, calc(60.2% + 7px) 2.2%, calc(56.3% + 7px) -2.0%, 75.5% -2.0%, 69.8% 4.4%, 74.9% 10.4%, 71.3% 15.2%, 66.2% 21.0%, 61.6% 24.6%, 59.0% 28.5%, 54.7% 32.9%, 59.9% 37.0%, 63.2% 37.2%, calc(59.9% + 3px) 37.0%, calc(54.7% + 3px) 32.9%, calc(59.0% + 3px) 28.5%, calc(61.6% + 3px) 24.6%, calc(66.2% + 3px) 21.0%, 66.4% 26.5%, 60.7% 32.5%, 66.0% 38.3%, 63.2% 44.6%, 62.6% 49.5%, 68.0% 53.8%, 69.9% 57.1%, 64.4% 59.4%, calc(69.9% + 3px) 57.1%, calc(68.0% + 3px) 53.8%, calc(62.6% + 3px) 49.5%, calc(63.2% + 3px) 44.6%, 59.0% 50.1%, 64.3% 50.2%, calc(59.0% + 7px) 50.1%, calc(63.2% + 7px) 44.6%, calc(66.0% + 7px) 38.3%, calc(60.7% + 7px) 32.5%, calc(66.4% + 7px) 26.5%, calc(66.2% + 7px) 21.0%, calc(71.3% + 7px) 15.2%, calc(74.9% + 7px) 10.4%, calc(69.8% + 7px) 4.4%, calc(75.5% + 7px) -2.0%, 95% -2.0%, 90.7% 3.4%, 95.0% 9.7%, 93.3% 15.9%, 88.4% 20.9%, 90.6% 25.4%, 84.9% 29.6%, 85.8% 33.4%, calc(84.9% + 3px) 29.6%, calc(90.6% + 3px) 25.4%, calc(88.4% + 3px) 20.9%, 83.7% 26.3%, 79.8% 29.8%, 80.0% 34.6%, 75.0% 39.6%, 71.5% 42.4%, calc(75.0% + 3px) 39.6%, calc(80.0% + 3px) 34.6%, calc(79.8% + 3px) 29.8%, calc(83.7% + 3px) 26.3%, 88.1% 32.6%, 86.8% 38.6%, 91.5% 43.2%, 89.3% 48.3%, calc(91.5% + 7px) 43.2%, calc(86.8% + 7px) 38.6%, calc(88.1% + 7px) 32.6%, calc(83.7% + 7px) 26.3%, calc(88.4% + 7px) 20.9%, calc(93.3% + 7px) 15.9%, calc(95.0% + 7px) 9.7%, calc(90.7% + 7px) 3.4%, calc(95% + 7px) -2.0%); }
+  25%  { clip-path: polygon(18.8% -2.0%, 19.0% 4.3%, 21.9% 11.2%, 26.7% 16.0%, 31.6% 22.9%, 29.8% 28.5%, 29.7% 34.0%, 27.8% 40.1%, 28.6% 44.0%, 21.9% 47.6%, 17.9% 52.5%, 21.7% 55.7%, 21.4% 55.8%, calc(21.7% + 3px) 55.7%, calc(17.9% + 3px) 52.5%, calc(21.9% + 3px) 47.6%, calc(28.6% + 3px) 44.0%, calc(27.8% + 3px) 40.1%, 25.1% 44.9%, 26.3% 51.6%, 27.1% 55.1%, 20.4% 58.2%, 24.1% 62.1%, 24.5% 62.6%, calc(24.1% + 3px) 62.1%, calc(20.4% + 3px) 58.2%, calc(27.1% + 3px) 55.1%, calc(26.3% + 3px) 51.6%, 31.8% 58.4%, 33.2% 62.0%, calc(31.8% + 7px) 58.4%, calc(26.3% + 7px) 51.6%, calc(25.1% + 7px) 44.9%, calc(27.8% + 7px) 40.1%, calc(29.7% + 7px) 34.0%, calc(29.8% + 7px) 28.5%, calc(31.6% + 7px) 22.9%, calc(26.7% + 7px) 16.0%, calc(21.9% + 7px) 11.2%, calc(19.0% + 7px) 4.3%, calc(18.8% + 7px) -2.0%, 34.2% -2.0%, 35.3% 3.9%, 36.0% 9.4%, 34.1% 13.3%, 33.5% 17.1%, 32.1% 21.5%, 27.7% 25.7%, 33.8% 25.8%, calc(27.7% + 3px) 25.7%, calc(32.1% + 3px) 21.5%, calc(33.5% + 3px) 17.1%, calc(34.1% + 3px) 13.3%, calc(36.0% + 3px) 9.4%, 39.8% 14.2%, 41.0% 20.8%, 38.5% 26.0%, 40.0% 31.5%, 39.9% 38.2%, 38.3% 43.5%, 37.1% 47.7%, 40.4% 52.2%, 44.6% 56.5%, 42.6% 60.3%, calc(44.6% + 7px) 56.5%, calc(40.4% + 7px) 52.2%, calc(37.1% + 7px) 47.7%, calc(38.3% + 7px) 43.5%, calc(39.9% + 7px) 38.2%, calc(40.0% + 7px) 31.5%, calc(38.5% + 7px) 26.0%, calc(41.0% + 7px) 20.8%, calc(39.8% + 7px) 14.2%, calc(36.0% + 7px) 9.4%, calc(35.3% + 7px) 3.9%, calc(34.2% + 7px) -2.0%, 63.1% -2.0%, 67.1% 2.6%, 62.3% 8.3%, 59.6% 14.7%, 54.7% 20.7%, 55.5% 26.5%, 50.9% 30.6%, 47.0% 34.1%, 47.4% 39.0%, 50.4% 42.3%, 56.3% 46.0%, calc(50.4% + 3px) 42.3%, calc(47.4% + 3px) 39.0%, calc(47.0% + 3px) 34.1%, calc(50.9% + 3px) 30.6%, 55.0% 37.3%, 54.8% 43.3%, 54.6% 49.4%, 48.8% 55.9%, 51.1% 61.0%, calc(48.8% + 7px) 55.9%, calc(54.6% + 7px) 49.4%, calc(54.8% + 7px) 43.3%, calc(55.0% + 7px) 37.3%, calc(50.9% + 7px) 30.6%, calc(55.5% + 7px) 26.5%, calc(54.7% + 7px) 20.7%, calc(59.6% + 7px) 14.7%, calc(62.3% + 7px) 8.3%, calc(67.1% + 7px) 2.6%, calc(63.1% + 7px) -2.0%, 75.8% -2.0%, 73.4% 3.6%, 72.9% 9.0%, 71.0% 13.7%, 68.5% 18.9%, 65.0% 23.3%, 61.2% 27.5%, 56.2% 31.8%, 53.2% 34.7%, calc(56.2% + 3px) 31.8%, calc(61.2% + 3px) 27.5%, calc(65.0% + 3px) 23.3%, calc(68.5% + 3px) 18.9%, 66.9% 25.6%, 72.6% 31.5%, 66.9% 37.5%, 61.8% 42.6%, 57.5% 46.2%, 62.8% 50.7%, 63.5% 53.0%, calc(62.8% + 3px) 50.7%, calc(57.5% + 3px) 46.2%, calc(61.8% + 3px) 42.6%, 59.6% 48.1%, 59.5% 49.1%, calc(59.6% + 7px) 48.1%, calc(61.8% + 7px) 42.6%, calc(66.9% + 7px) 37.5%, calc(72.6% + 7px) 31.5%, calc(66.9% + 7px) 25.6%, calc(68.5% + 7px) 18.9%, calc(71.0% + 7px) 13.7%, calc(72.9% + 7px) 9.0%, calc(73.4% + 7px) 3.6%, calc(75.8% + 7px) -2.0%, 95% -2.0%, 93.3% 2.1%, 89.6% 7.7%, 88.6% 14.1%, 88.6% 18.5%, 93.4% 22.7%, 90.7% 26.3%, 96.7% 30.2%, 97% 33.9%, 97% 37.7%, 93.1% 40.0%, calc(97% + 3px) 37.7%, calc(97% + 3px) 33.9%, calc(96.7% + 3px) 30.2%, calc(90.7% + 3px) 26.3%, calc(93.4% + 3px) 22.7%, 90.9% 27.0%, 89.1% 31.6%, 92.2% 36.1%, 95.5% 41.0%, 97.0% 42.0%, calc(95.5% + 3px) 41.0%, calc(92.2% + 3px) 36.1%, calc(89.1% + 3px) 31.6%, calc(90.9% + 3px) 27.0%, 91.1% 33.5%, 86.0% 39.9%, 89.9% 46.5%, 85.9% 53.3%, 84.5% 57.5%, 82.6% 62.1%, 83.9% 62.6%, calc(82.6% + 7px) 62.1%, calc(84.5% + 7px) 57.5%, calc(85.9% + 7px) 53.3%, calc(89.9% + 7px) 46.5%, calc(86.0% + 7px) 39.9%, calc(91.1% + 7px) 33.5%, calc(90.9% + 7px) 27.0%, calc(93.4% + 7px) 22.7%, calc(88.6% + 7px) 18.5%, calc(88.6% + 7px) 14.1%, calc(89.6% + 7px) 7.7%, calc(93.3% + 7px) 2.1%, calc(95% + 7px) -2.0%); }
+  50%  { clip-path: polygon(12.6% -2.0%, 17.7% 2.7%, 15.8% 8.0%, 15.2% 12.0%, 15.4% 15.7%, 11.6% 20.3%, 18.3% 22.5%, calc(11.6% + 3px) 20.3%, calc(15.4% + 3px) 15.7%, calc(15.2% + 3px) 12.0%, calc(15.8% + 3px) 8.0%, 12.8% 13.2%, 11.3% 17.7%, 14.0% 24.3%, 13.6% 28.3%, 7.1% 32.2%, 12.6% 35.8%, 7.3% 39.5%, 1.1% 41.2%, calc(7.3% + 3px) 39.5%, calc(12.6% + 3px) 35.8%, calc(7.1% + 3px) 32.2%, calc(13.6% + 3px) 28.3%, calc(14.0% + 3px) 24.3%, 9.1% 30.9%, 13.5% 35.2%, 14.3% 40.7%, 13.1% 46.1%, 12.0% 48.8%, calc(13.1% + 7px) 46.1%, calc(14.3% + 7px) 40.7%, calc(13.5% + 7px) 35.2%, calc(9.1% + 7px) 30.9%, calc(14.0% + 7px) 24.3%, calc(11.3% + 7px) 17.7%, calc(12.8% + 7px) 13.2%, calc(15.8% + 7px) 8.0%, calc(17.7% + 7px) 2.7%, calc(12.6% + 7px) -2.0%, 32.5% -2.0%, 37.9% 4.5%, 34.0% 9.5%, 28.2% 13.8%, 33.8% 18.3%, 31.1% 25.0%, 30.7% 28.6%, 29.4% 32.5%, 24.1% 35.5%, calc(29.4% + 3px) 32.5%, calc(30.7% + 3px) 28.6%, calc(31.1% + 3px) 25.0%, 33.2% 30.9%, 34.5% 36.1%, 39.6% 41.9%, 46.2% 45.7%, 49.4% 50.3%, 44.0% 53.3%, 40.6% 55.6%, calc(44.0% + 3px) 53.3%, calc(49.4% + 3px) 50.3%, calc(46.2% + 3px) 45.7%, calc(39.6% + 3px) 41.9%, 34.9% 48.7%, 29.2% 53.7%, calc(34.9% + 7px) 48.7%, calc(39.6% + 7px) 41.9%, calc(34.5% + 7px) 36.1%, calc(33.2% + 7px) 30.9%, calc(31.1% + 7px) 25.0%, calc(33.8% + 7px) 18.3%, calc(28.2% + 7px) 13.8%, calc(34.0% + 7px) 9.5%, calc(37.9% + 7px) 4.5%, calc(32.5% + 7px) -2.0%, 56.2% -2.0%, 56.4% 4.7%, 61.3% 8.7%, 57.5% 12.9%, 59.8% 15.9%, 60.6% 20.7%, 67.6% 21.9%, calc(60.6% + 3px) 20.7%, calc(59.8% + 3px) 15.9%, calc(57.5% + 3px) 12.9%, calc(61.3% + 3px) 8.7%, 67.0% 13.0%, 72.1% 18.7%, 77.8% 23.7%, 73.4% 27.9%, 75.6% 32.7%, 81.1% 36.5%, 75.5% 38.5%, calc(81.1% + 3px) 36.5%, calc(75.6% + 3px) 32.7%, calc(73.4% + 3px) 27.9%, calc(77.8% + 3px) 23.7%, 83.4% 28.8%, 77.5% 35.1%, 79.4% 41.4%, 77.1% 45.6%, 79.2% 51.1%, 82.9% 55.9%, 81.2% 57.5%, calc(82.9% + 7px) 55.9%, calc(79.2% + 7px) 51.1%, calc(77.1% + 7px) 45.6%, calc(79.4% + 7px) 41.4%, calc(77.5% + 7px) 35.1%, calc(83.4% + 7px) 28.8%, calc(77.8% + 7px) 23.7%, calc(72.1% + 7px) 18.7%, calc(67.0% + 7px) 13.0%, calc(61.3% + 7px) 8.7%, calc(56.4% + 7px) 4.7%, calc(56.2% + 7px) -2.0%, 75.7% -2.0%, 80.7% 3.9%, 81.7% 10.3%, 76.3% 15.7%, 81.5% 19.6%, 75.3% 22.7%, 76.6% 26.1%, calc(75.3% + 3px) 22.7%, calc(81.5% + 3px) 19.6%, calc(76.3% + 3px) 15.7%, 77.3% 20.8%, 82.9% 25.2%, 81.2% 29.2%, 81.1% 35.8%, 81.9% 42.3%, 87.1% 47.7%, 92.3% 53.4%, 93.1% 54.2%, calc(92.3% + 7px) 53.4%, calc(87.1% + 7px) 47.7%, calc(81.9% + 7px) 42.3%, calc(81.1% + 7px) 35.8%, calc(81.2% + 7px) 29.2%, calc(82.9% + 7px) 25.2%, calc(77.3% + 7px) 20.8%, calc(76.3% + 7px) 15.7%, calc(81.7% + 7px) 10.3%, calc(80.7% + 7px) 3.9%, calc(75.7% + 7px) -2.0%, 90.1% -2.0%, 88.3% 3.1%, 86.8% 7.4%, 91.4% 12.0%, 86.5% 17.8%, 92.0% 23.4%, 95.0% 26.7%, 97% 30.9%, 97% 34.2%, 96.3% 35.3%, calc(97% + 3px) 34.2%, calc(97% + 3px) 30.9%, calc(95.0% + 3px) 26.7%, calc(92.0% + 3px) 23.4%, 87.0% 29.2%, 92.0% 35.7%, 90.2% 40.1%, 90.6% 45.4%, 92.1% 51.4%, 91.5% 54.8%, 89.9% 59.7%, 95.7% 64.0%, 93.0% 67.1%, 88.4% 69.2%, calc(93.0% + 3px) 67.1%, calc(95.7% + 3px) 64.0%, calc(89.9% + 3px) 59.7%, calc(91.5% + 3px) 54.8%, calc(92.1% + 3px) 51.4%, 93.3% 57.3%, 97% 58.3%, calc(93.3% + 7px) 57.3%, calc(92.1% + 7px) 51.4%, calc(90.6% + 7px) 45.4%, calc(90.2% + 7px) 40.1%, calc(92.0% + 7px) 35.7%, calc(87.0% + 7px) 29.2%, calc(92.0% + 7px) 23.4%, calc(86.5% + 7px) 17.8%, calc(91.4% + 7px) 12.0%, calc(86.8% + 7px) 7.4%, calc(88.3% + 7px) 3.1%, calc(90.1% + 7px) -2.0%); }
+  75%  { clip-path: polygon(22.6% -2.0%, 19.7% 3.4%, 14.7% 9.3%, 11.3% 16.3%, 13.6% 23.1%, 12.0% 27.4%, 17.3% 32.0%, 20.9% 35.8%, 18.2% 39.4%, 13.3% 42.8%, 9.4% 44.9%, calc(13.3% + 3px) 42.8%, calc(18.2% + 3px) 39.4%, calc(20.9% + 3px) 35.8%, calc(17.3% + 3px) 32.0%, calc(12.0% + 3px) 27.4%, 11.6% 32.6%, 6.7% 39.6%, 3.4% 43.7%, 8.2% 49.3%, calc(3.4% + 7px) 43.7%, calc(6.7% + 7px) 39.6%, calc(11.6% + 7px) 32.6%, calc(12.0% + 7px) 27.4%, calc(13.6% + 7px) 23.1%, calc(11.3% + 7px) 16.3%, calc(14.7% + 7px) 9.3%, calc(19.7% + 7px) 3.4%, calc(22.6% + 7px) -2.0%, 36.6% -2.0%, 34.2% 3.4%, 28.3% 10.3%, 23.4% 16.1%, 23.6% 22.6%, 22.4% 26.7%, 20.6% 30.9%, 27.2% 35.4%, 23.2% 38.6%, calc(27.2% + 3px) 35.4%, calc(20.6% + 3px) 30.9%, calc(22.4% + 3px) 26.7%, calc(23.6% + 3px) 22.6%, 27.5% 26.8%, 31.5% 33.2%, 31.4% 37.2%, 31.9% 41.7%, 35.3% 44.7%, 40.7% 48.3%, 40.9% 51.7%, calc(40.7% + 3px) 48.3%, calc(35.3% + 3px) 44.7%, calc(31.9% + 3px) 41.7%, calc(31.4% + 3px) 37.2%, 36.3% 43.6%, 30.8% 50.3%, 35.0% 55.7%, calc(30.8% + 7px) 50.3%, calc(36.3% + 7px) 43.6%, calc(31.4% + 7px) 37.2%, calc(31.5% + 7px) 33.2%, calc(27.5% + 7px) 26.8%, calc(23.6% + 7px) 22.6%, calc(23.4% + 7px) 16.1%, calc(28.3% + 7px) 10.3%, calc(34.2% + 7px) 3.4%, calc(36.6% + 7px) -2.0%, 60.6% -2.0%, 61.8% 3.0%, 59.1% 10.0%, 53.3% 15.0%, 46.8% 19.6%, 45.7% 23.3%, 46.2% 28.0%, 43.8% 30.4%, calc(46.2% + 3px) 28.0%, calc(45.7% + 3px) 23.3%, calc(46.8% + 3px) 19.6%, calc(53.3% + 3px) 15.0%, 50.5% 21.1%, 55.1% 26.0%, 59.0% 30.6%, 61.9% 35.3%, 67.6% 41.2%, 65.0% 47.0%, 70.5% 49.7%, calc(65.0% + 7px) 47.0%, calc(67.6% + 7px) 41.2%, calc(61.9% + 7px) 35.3%, calc(59.0% + 7px) 30.6%, calc(55.1% + 7px) 26.0%, calc(50.5% + 7px) 21.1%, calc(53.3% + 7px) 15.0%, calc(59.1% + 7px) 10.0%, calc(61.8% + 7px) 3.0%, calc(60.6% + 7px) -2.0%, 85.0% -2.0%, 84.6% 4.8%, 80.4% 8.9%, 77.8% 15.1%, 80.6% 21.2%, 83.0% 26.1%, 88.2% 30.0%, 90.2% 33.7%, 85.9% 36.7%, 78.9% 37.1%, calc(85.9% + 3px) 36.7%, calc(90.2% + 3px) 33.7%, calc(88.2% + 3px) 30.0%, calc(83.0% + 3px) 26.1%, 86.0% 30.2%, 80.7% 35.6%, 77.5% 40.2%, 79.4% 46.5%, 79.7% 53.0%, 82.2% 57.2%, 85.6% 61.1%, 86.2% 64.4%, 87.2% 64.4%, calc(86.2% + 3px) 64.4%, calc(85.6% + 3px) 61.1%, calc(82.2% + 3px) 57.2%, calc(79.7% + 3px) 53.0%, 78.8% 59.3%, 81.6% 59.5%, calc(78.8% + 7px) 59.3%, calc(79.7% + 7px) 53.0%, calc(79.4% + 7px) 46.5%, calc(77.5% + 7px) 40.2%, calc(80.7% + 7px) 35.6%, calc(86.0% + 7px) 30.2%, calc(83.0% + 7px) 26.1%, calc(80.6% + 7px) 21.2%, calc(77.8% + 7px) 15.1%, calc(80.4% + 7px) 8.9%, calc(84.6% + 7px) 4.8%, calc(85.0% + 7px) -2.0%, 91.2% -2.0%, 93.4% 2.2%, 87.6% 7.3%, 87.6% 14.2%, 89.5% 20.3%, 93.9% 25.4%, 88.5% 29.7%, 89.1% 35.1%, 88.3% 39.2%, 88.7% 43.9%, 88.2% 47.1%, 93.7% 47.6%, calc(88.2% + 3px) 47.1%, calc(88.7% + 3px) 43.9%, calc(88.3% + 3px) 39.2%, calc(89.1% + 3px) 35.1%, 86.8% 39.7%, 82.4% 44.2%, 84.6% 49.8%, 80.7% 54.4%, 85.7% 58.5%, 88.6% 63.2%, calc(85.7% + 7px) 58.5%, calc(80.7% + 7px) 54.4%, calc(84.6% + 7px) 49.8%, calc(82.4% + 7px) 44.2%, calc(86.8% + 7px) 39.7%, calc(89.1% + 7px) 35.1%, calc(88.5% + 7px) 29.7%, calc(93.9% + 7px) 25.4%, calc(89.5% + 7px) 20.3%, calc(87.6% + 7px) 14.2%, calc(87.6% + 7px) 7.3%, calc(93.4% + 7px) 2.2%, calc(91.2% + 7px) -2.0%); }
+  100% { clip-path: polygon(22.6% -2.0%, 19.7% 3.4%, 14.7% 9.3%, 11.3% 16.3%, 13.6% 23.1%, 12.0% 27.4%, 17.3% 32.0%, 20.9% 35.8%, 18.2% 39.4%, 13.3% 42.8%, 9.4% 44.9%, calc(13.3% + 3px) 42.8%, calc(18.2% + 3px) 39.4%, calc(20.9% + 3px) 35.8%, calc(17.3% + 3px) 32.0%, calc(12.0% + 3px) 27.4%, 11.6% 32.6%, 6.7% 39.6%, 3.4% 43.7%, 8.2% 49.3%, calc(3.4% + 7px) 43.7%, calc(6.7% + 7px) 39.6%, calc(11.6% + 7px) 32.6%, calc(12.0% + 7px) 27.4%, calc(13.6% + 7px) 23.1%, calc(11.3% + 7px) 16.3%, calc(14.7% + 7px) 9.3%, calc(19.7% + 7px) 3.4%, calc(22.6% + 7px) -2.0%, 36.6% -2.0%, 34.2% 3.4%, 28.3% 10.3%, 23.4% 16.1%, 23.6% 22.6%, 22.4% 26.7%, 20.6% 30.9%, 27.2% 35.4%, 23.2% 38.6%, calc(27.2% + 3px) 35.4%, calc(20.6% + 3px) 30.9%, calc(22.4% + 3px) 26.7%, calc(23.6% + 3px) 22.6%, 27.5% 26.8%, 31.5% 33.2%, 31.4% 37.2%, 31.9% 41.7%, 35.3% 44.7%, 40.7% 48.3%, 40.9% 51.7%, calc(40.7% + 3px) 48.3%, calc(35.3% + 3px) 44.7%, calc(31.9% + 3px) 41.7%, calc(31.4% + 3px) 37.2%, 36.3% 43.6%, 30.8% 50.3%, 35.0% 55.7%, calc(30.8% + 7px) 50.3%, calc(36.3% + 7px) 43.6%, calc(31.4% + 7px) 37.2%, calc(31.5% + 7px) 33.2%, calc(27.5% + 7px) 26.8%, calc(23.6% + 7px) 22.6%, calc(23.4% + 7px) 16.1%, calc(28.3% + 7px) 10.3%, calc(34.2% + 7px) 3.4%, calc(36.6% + 7px) -2.0%, 60.6% -2.0%, 61.8% 3.0%, 59.1% 10.0%, 53.3% 15.0%, 46.8% 19.6%, 45.7% 23.3%, 46.2% 28.0%, 43.8% 30.4%, calc(46.2% + 3px) 28.0%, calc(45.7% + 3px) 23.3%, calc(46.8% + 3px) 19.6%, calc(53.3% + 3px) 15.0%, 50.5% 21.1%, 55.1% 26.0%, 59.0% 30.6%, 61.9% 35.3%, 67.6% 41.2%, 65.0% 47.0%, 70.5% 49.7%, calc(65.0% + 7px) 47.0%, calc(67.6% + 7px) 41.2%, calc(61.9% + 7px) 35.3%, calc(59.0% + 7px) 30.6%, calc(55.1% + 7px) 26.0%, calc(50.5% + 7px) 21.1%, calc(53.3% + 7px) 15.0%, calc(59.1% + 7px) 10.0%, calc(61.8% + 7px) 3.0%, calc(60.6% + 7px) -2.0%, 85.0% -2.0%, 84.6% 4.8%, 80.4% 8.9%, 77.8% 15.1%, 80.6% 21.2%, 83.0% 26.1%, 88.2% 30.0%, 90.2% 33.7%, 85.9% 36.7%, 78.9% 37.1%, calc(85.9% + 3px) 36.7%, calc(90.2% + 3px) 33.7%, calc(88.2% + 3px) 30.0%, calc(83.0% + 3px) 26.1%, 86.0% 30.2%, 80.7% 35.6%, 77.5% 40.2%, 79.4% 46.5%, 79.7% 53.0%, 82.2% 57.2%, 85.6% 61.1%, 86.2% 64.4%, 87.2% 64.4%, calc(86.2% + 3px) 64.4%, calc(85.6% + 3px) 61.1%, calc(82.2% + 3px) 57.2%, calc(79.7% + 3px) 53.0%, 78.8% 59.3%, 81.6% 59.5%, calc(78.8% + 7px) 59.3%, calc(79.7% + 7px) 53.0%, calc(79.4% + 7px) 46.5%, calc(77.5% + 7px) 40.2%, calc(80.7% + 7px) 35.6%, calc(86.0% + 7px) 30.2%, calc(83.0% + 7px) 26.1%, calc(80.6% + 7px) 21.2%, calc(77.8% + 7px) 15.1%, calc(80.4% + 7px) 8.9%, calc(84.6% + 7px) 4.8%, calc(85.0% + 7px) -2.0%, 91.2% -2.0%, 93.4% 2.2%, 87.6% 7.3%, 87.6% 14.2%, 89.5% 20.3%, 93.9% 25.4%, 88.5% 29.7%, 89.1% 35.1%, 88.3% 39.2%, 88.7% 43.9%, 88.2% 47.1%, 93.7% 47.6%, calc(88.2% + 3px) 47.1%, calc(88.7% + 3px) 43.9%, calc(88.3% + 3px) 39.2%, calc(89.1% + 3px) 35.1%, 86.8% 39.7%, 82.4% 44.2%, 84.6% 49.8%, 80.7% 54.4%, 85.7% 58.5%, 88.6% 63.2%, calc(85.7% + 7px) 58.5%, calc(80.7% + 7px) 54.4%, calc(84.6% + 7px) 49.8%, calc(82.4% + 7px) 44.2%, calc(86.8% + 7px) 39.7%, calc(89.1% + 7px) 35.1%, calc(88.5% + 7px) 29.7%, calc(93.9% + 7px) 25.4%, calc(89.5% + 7px) 20.3%, calc(87.6% + 7px) 14.2%, calc(87.6% + 7px) 7.3%, calc(93.4% + 7px) 2.2%, calc(91.2% + 7px) -2.0%); }
+}
+
+/* One strike per 2 s: a fast rise, a crackle that varies by under 10% (sizzle,
+   not extra flashes), then a fade to dark. */
+@keyframes sing-strike {
+  0%, 18%   { opacity: 0; }
+  21%       { opacity: 0.95; }
+  25%       { opacity: 0.87; }
+  29%       { opacity: 0.95; }
+  33%       { opacity: 0.88; }
+  45%, 100% { opacity: 0; }
+}
+
+/* ---- Over the whole editor area: rain and the color warp ------------------ */
+
+/* VS Code uses no ::before/::after on the editor area's content element. Pop-ups
+   are drawn position: fixed, so overflow: clip here never cuts them off. */
+.monaco-workbench .part.editor > .content {
+  position: relative;
+  overflow: clip;
+}
+
+/* Digital rain in 3px columns every 26px, a dash passing any point every 4 s. */
+.monaco-workbench .part.editor > .content::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -160px;
+  height: calc(100% + 160px);
+  z-index: 20;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: 0.4;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0 60px, #39ff1400 60px, #39ff14 100px, transparent 100px 160px
+  );
+  -webkit-mask-image: repeating-linear-gradient(to right, #000 0 3px, transparent 3px 26px);
+  mask-image: repeating-linear-gradient(to right, #000 0 3px, transparent 3px 26px);
+  animation: sing-rain 4s linear infinite;
+}
+
+@keyframes sing-rain {
+  from { transform: translateY(0); }
+  to   { transform: translateY(160px); }
+}
+
+/* The color warp: an empty layer whose backdrop filter turns everything behind
+   it (code, tabs, every layer above) once round the color wheel every 12 s. Only
+   color changes, nothing is blurred or moved, so text stays sharp and in place.
+   It re-filters the whole editor area every frame: the heaviest layer here. */
+.monaco-workbench .part.editor > .content::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 21;
+  pointer-events: none;
+  -webkit-backdrop-filter: saturate(1.3);
+  backdrop-filter: saturate(1.3);
+  animation: sing-warp 12s linear infinite;
+}
+
+@keyframes sing-warp {
+  from {
+    -webkit-backdrop-filter: hue-rotate(0deg) saturate(1.3);
+    backdrop-filter: hue-rotate(0deg) saturate(1.3);
+  }
+  to {
+    -webkit-backdrop-filter: hue-rotate(360deg) saturate(1.3);
+    backdrop-filter: hue-rotate(360deg) saturate(1.3);
+  }
+}
+
+/* ---- Text, cursor, selection, tooltip ------------------------------------- */
+
+/* RGB-split text with a soft glow; syntax colors round the wheel every 2 s. The
+   shadow is static, so text keeps its place and costs nothing per frame. */
+.part.editor .monaco-editor .view-lines {
+  text-shadow: -1.5px 0 #ff00d4a0, 1.5px 0 #00f0ffa0, 0 0 8px #ffffff50;
+  animation: sing-hue 2s linear infinite;
+}
+
+/* On the whole margin, which VS Code keeps, not on each line number, which it
+   re-creates while scrolling and typing (that would restart the cycle). */
+.part.editor .monaco-editor .margin-view-overlays {
+  animation: sing-hue 1.5s linear infinite reverse;
+}
+
+.monaco-editor .cursor {
+  animation: sing-cursor 0.5s infinite alternate linear;
+}
+
+@keyframes sing-cursor {
+  0%   { box-shadow: 0 0 6px 1px #ff00d4; }
+  100% { box-shadow: 0 0 44px 9px #00f0ff; }
+}
+
+.monaco-editor .selected-text {
+  box-shadow: 0 0 70px 16px #ff008da0;
+}
+
+.monaco-editor .monaco-hover::after {
+  background-image: linear-gradient(
+    to right,
+    #ff00d4, #ffe600, #39ff14, #00f0ff, #8a2aff,
+    #ff00d4, #ffe600, #39ff14, #00f0ff, #8a2aff, #ff00d4
+  );
+}
+
+/* ---- The rest of the window ----------------------------------------------- */
+
+/* Tabs: a holographic rainbow sheen with an electric current racing along the
+   bottom. Both patterns repeat every 100% of their 200% width, so the loop is
+   seamless. */
+.tabs-container > .tab,
+.tabs-container > .tab.active {
+  background-image:
+    linear-gradient(
+      to right,
+      #5a2cff00, #b48cff, #ffffff, #b48cff,
+      #5a2cff00, #b48cff, #ffffff, #b48cff, #5a2cff00
+    ),
+    linear-gradient(
+      to right,
+      #ff00d455, #00f0ff55, #39ff1455, #ffe60055, #8a2aff55,
+      #ff00d455, #00f0ff55, #39ff1455, #ffe60055, #8a2aff55, #ff00d455
+    );
+  background-size: 200% 3px, 200% 100%;
+  background-position: 0 100%, 0 0;
+  background-repeat: no-repeat;
+  animation: sing-tab 1s linear infinite;
+}
+
+@keyframes sing-tab {
+  from { background-position: 0 100%, 0 0; }
+  to   { background-position: 100% 100%, 100% 0; }
+}
+
+.monaco-workbench .part.statusbar {
+  background-image:
+    linear-gradient(
+      to right,
+      #5a2cff00, #b48cff, #ffffff, #b48cff,
+      #5a2cff00, #b48cff, #ffffff, #b48cff, #5a2cff00
+    ),
+    linear-gradient(
+      to right,
+      #ff2a2a88, #ff9a0088, #f6ff0088, #2aff6a88, #00e0ff88, #5a5aff88, #d42aff88,
+      #ff2a2a88, #ff9a0088, #f6ff0088, #2aff6a88, #00e0ff88, #5a5aff88, #d42aff88, #ff2a2a88
+    ) !important;
+  background-size: 200% 2px, 200% 100% !important;
+  background-position: 0 0, 0 0;
+  background-repeat: no-repeat !important;
+  /* Keeps status text readable on the bright stops. */
+  text-shadow: 0 0 3px #000, 0 0 2px #000;
+  animation: sing-bar 2s linear infinite;
+}
+
+@keyframes sing-bar {
+  from { background-position: 0 0, 0 0; }
+  to   { background-position: 100% 0, 100% 0; }
+}
+
+/* Filters only on elements with no pop-ups inside: a filter on a whole side bar
+   or panel would misplace suggestion and hover pop-ups. */
+.monaco-workbench .part.activitybar,
+.monaco-workbench .part.titlebar,
+.monaco-workbench .part.sidebar .monaco-list-rows,
+.monaco-workbench .part.auxiliarybar .monaco-list-rows,
+.monaco-workbench .part.panel .xterm-screen {
+  animation: sing-hue 3s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .editor-group-container::before,
+  .editor-group-container::after,
+  .editor-group-container > .editor-container::before,
+  .editor-group-container > .editor-container::after,
+  .editor-group-container > .editor-container > .editor-instance::before,
+  .editor-group-container > .editor-container > .editor-instance::after,
+  .part.editor .editor-instance > .monaco-editor::before,
+  .part.editor .editor-instance > .monaco-editor::after,
+  .part.editor .editor-instance > .monaco-editor > .overflow-guard::before,
+  .part.editor .editor-instance > .monaco-editor > .overflow-guard::after,
+  .monaco-workbench .part.editor > .content::before,
+  .monaco-workbench .part.editor > .content::after,
+  .part.editor .monaco-editor .view-lines,
+  .part.editor .monaco-editor .margin-view-overlays,
+  .monaco-editor .cursor,
+  .tabs-container > .tab,
+  .tabs-container > .tab.active,
+  .monaco-workbench .part.statusbar,
+  .monaco-workbench .part.activitybar,
+  .monaco-workbench .part.titlebar,
+  .monaco-workbench .part.sidebar .monaco-list-rows,
+  .monaco-workbench .part.auxiliarybar .monaco-list-rows,
+  .monaco-workbench .part.panel .xterm-screen {
+    animation: none;
+  }
+}
+
+/* VS Code's own "Reduce motion" setting (workbench.reduceMotion) too. */
+.monaco-workbench.monaco-reduce-motion .editor-group-container::before,
+.monaco-workbench.monaco-reduce-motion .editor-group-container::after,
+.monaco-workbench.monaco-reduce-motion .editor-group-container > .editor-container::before,
+.monaco-workbench.monaco-reduce-motion .editor-group-container > .editor-container::after,
+.monaco-workbench.monaco-reduce-motion .editor-group-container > .editor-container > .editor-instance::before,
+.monaco-workbench.monaco-reduce-motion .editor-group-container > .editor-container > .editor-instance::after,
+.monaco-workbench.monaco-reduce-motion .part.editor .editor-instance > .monaco-editor::before,
+.monaco-workbench.monaco-reduce-motion .part.editor .editor-instance > .monaco-editor::after,
+.monaco-workbench.monaco-reduce-motion .part.editor .editor-instance > .monaco-editor > .overflow-guard::before,
+.monaco-workbench.monaco-reduce-motion .part.editor .editor-instance > .monaco-editor > .overflow-guard::after,
+.monaco-workbench.monaco-reduce-motion .part.editor > .content::before,
+.monaco-workbench.monaco-reduce-motion .part.editor > .content::after,
+.monaco-workbench.monaco-reduce-motion .part.editor .monaco-editor .view-lines,
+.monaco-workbench.monaco-reduce-motion .part.editor .monaco-editor .margin-view-overlays,
+.monaco-workbench.monaco-reduce-motion .monaco-editor .cursor,
+.monaco-workbench.monaco-reduce-motion .monaco-editor .monaco-hover,
+.monaco-workbench.monaco-reduce-motion .monaco-editor .monaco-hover::after,
+.monaco-workbench.monaco-reduce-motion .tabs-container > .tab,
+.monaco-workbench.monaco-reduce-motion .tabs-container > .tab.active,
+.monaco-workbench.monaco-reduce-motion .part.statusbar,
+.monaco-workbench.monaco-reduce-motion .part.activitybar,
+.monaco-workbench.monaco-reduce-motion .part.titlebar,
+.monaco-workbench.monaco-reduce-motion .part.sidebar .monaco-list-rows,
+.monaco-workbench.monaco-reduce-motion .part.auxiliarybar .monaco-list-rows,
+.monaco-workbench.monaco-reduce-motion .part.panel .xterm-screen {
+  animation: none;
+}

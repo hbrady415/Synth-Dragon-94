@@ -4,12 +4,37 @@
 A replacement for "Custom CSS and JS Loader" for a CSS-only theme:
   * VS Code's Content-Security-Policy is never touched. The CSS goes in as an
     inline <style>, which the existing policy already allows (style-src 'unsafe-inline').
-  * Only one local file is ever injected: synth-dragon.css next to this script.
-    No JS, no URLs, no settings, so no workspace or repo can change what is loaded.
+  * Only local files next to this script are injected: synth-dragon.css, plus
+    synth-dragon-intense.css with --intense, plus synth-dragon-chaos.css with --chaos,
+    plus synth-dragon-meltdown.css with --meltdown, plus synth-dragon-maximal.css
+    with --maximal; or one standalone look on the base file: synth-dragon-trip.css
+    with --trip, synth-dragon-tesla.css with --tesla; or intense plus
+    synth-dragon-steampunk.css (--steampunk), plus synth-dragon-steampunk-max.css
+    (--steampunk-max); or one of the all-out modes on the base file:
+    synth-dragon-singularity.css (--singularity), plus synth-dragon-singularity-max.css
+    (--singularity-max), synth-dragon-dmt-2013.css (--dmt-2013) or
+    synth-dragon-dmt-2013-2.css (--dmt-2013-2) or
+    synth-dragon-dmt-2013-nolag.css (--dmt-2013-nolag) or
+    synth-dragon-true-dmt.css (--true-dmt). No JS, no URLs, no
+    settings, so no workspace or repo can change what is loaded.
   * The CSS is checked before injecting (no '<', backslashes, @import, url(), network URLs...).
 
 Usage (macOS / Linux: python3, Windows: py):
   python3 -I synth-dragon.py apply    # inject (re-run after every VS Code update)
+  python3 -I synth-dragon.py apply --intense   # also layer synth-dragon-intense.css on top
+  python3 -I synth-dragon.py apply --chaos     # intense plus synth-dragon-chaos.css (max chaos)
+  python3 -I synth-dragon.py apply --meltdown  # chaos plus synth-dragon-meltdown.css
+  python3 -I synth-dragon.py apply --maximal   # meltdown plus synth-dragon-maximal.css (testing)
+  python3 -I synth-dragon.py apply --trip      # standalone: DMT / mushroom cyberpunk trip, no grid
+  python3 -I synth-dragon.py apply --tesla     # standalone: Windows 98 hacker + Tesla coils, no grid
+  python3 -I synth-dragon.py apply --steampunk      # brass, gears, lightning over the grid
+  python3 -I synth-dragon.py apply --steampunk-max  # steampunk with every dial turned up
+  python3 -I synth-dragon.py apply --singularity    # standalone: every mode at once, GPU heavy
+  python3 -I synth-dragon.py apply --singularity-max  # singularity turned up, rainbow sphere, load dials
+  python3 -I synth-dragon.py apply --dmt-2013         # singularity max plus a spinning Earth and spiral stairs
+  python3 -I synth-dragon.py apply --dmt-2013-2       # dmt-2013 with turning stairs and an umbrella girl climbing
+  python3 -I synth-dragon.py apply --dmt-2013-nolag   # dmt-2013-2 tuned to run smoothly (no deliberate lag)
+  python3 -I synth-dragon.py apply --true-dmt         # center stairs into a green portal, spirals either side
   python3 -I synth-dragon.py remove   # take it out again
   python3 -I synth-dragon.py status   # show whether it is applied and the CSP is intact
 
@@ -27,6 +52,92 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CSS_PATH = os.path.join(HERE, "synth-dragon.css")
+INTENSE_PATH = os.path.join(HERE, "synth-dragon-intense.css")  # optional, used with --intense
+INTENSE_MARK = "/* SYNTH-DRAGON MODE: INTENSE */"
+CHAOS_PATH = os.path.join(HERE, "synth-dragon-chaos.css")  # optional, used with --chaos
+CHAOS_MARK = "/* SYNTH-DRAGON MODE: CHAOS */"
+MELTDOWN_PATH = os.path.join(HERE, "synth-dragon-meltdown.css")  # optional, used with --meltdown
+MELTDOWN_MARK = "/* SYNTH-DRAGON MODE: MELTDOWN */"
+MAXIMAL_PATH = os.path.join(HERE, "synth-dragon-maximal.css")  # optional, used with --maximal
+MAXIMAL_MARK = "/* SYNTH-DRAGON MODE: MAXIMAL */"
+TRIP_PATH = os.path.join(HERE, "synth-dragon-trip.css")  # optional, used with --trip
+TRIP_MARK = "/* SYNTH-DRAGON MODE: TRIP */"
+TESLA_PATH = os.path.join(HERE, "synth-dragon-tesla.css")  # optional, used with --tesla
+TESLA_MARK = "/* SYNTH-DRAGON MODE: TESLA */"
+STEAMPUNK_PATH = os.path.join(HERE, "synth-dragon-steampunk.css")  # optional, --steampunk
+STEAMPUNK_MARK = "/* SYNTH-DRAGON MODE: STEAMPUNK */"
+STEAMPUNK_MAX_PATH = os.path.join(HERE, "synth-dragon-steampunk-max.css")  # optional, --steampunk-max
+STEAMPUNK_MAX_MARK = "/* SYNTH-DRAGON MODE: STEAMPUNK MAX */"
+SINGULARITY_PATH = os.path.join(HERE, "synth-dragon-singularity.css")  # optional, --singularity
+SINGULARITY_MARK = "/* SYNTH-DRAGON MODE: SINGULARITY */"
+SINGULARITY_MAX_PATH = os.path.join(HERE, "synth-dragon-singularity-max.css")  # optional, --singularity-max
+SINGULARITY_MAX_MARK = "/* SYNTH-DRAGON MODE: SINGULARITY MAX */"
+DMT_2013_PATH = os.path.join(HERE, "synth-dragon-dmt-2013.css")  # optional, --dmt-2013
+DMT_2013_MARK = "/* SYNTH-DRAGON MODE: DMT 2013 */"
+DMT_2013_2_PATH = os.path.join(HERE, "synth-dragon-dmt-2013-2.css")  # optional, --dmt-2013-2
+DMT_2013_2_MARK = "/* SYNTH-DRAGON MODE: DMT 2013 2 */"
+DMT_2013_NOLAG_PATH = os.path.join(HERE, "synth-dragon-dmt-2013-nolag.css")  # optional, --dmt-2013-nolag
+DMT_2013_NOLAG_MARK = "/* SYNTH-DRAGON MODE: DMT 2013 NOLAG */"
+TRUE_DMT_PATH = os.path.join(HERE, "synth-dragon-true-dmt.css")  # optional, --true-dmt
+TRUE_DMT_MARK = "/* SYNTH-DRAGON MODE: TRUE DMT */"
+# Each mode lists the extra files layered after synth-dragon.css, in order (later wins).
+MODES = {
+    "normal": [],
+    "HIGH INTENSITY": [(INTENSE_MARK, INTENSE_PATH)],
+    "MAX CHAOS": [(INTENSE_MARK, INTENSE_PATH), (CHAOS_MARK, CHAOS_PATH)],
+    "MELTDOWN": [(INTENSE_MARK, INTENSE_PATH), (CHAOS_MARK, CHAOS_PATH),
+                 (MELTDOWN_MARK, MELTDOWN_PATH)],
+    "MAXIMAL": [(INTENSE_MARK, INTENSE_PATH), (CHAOS_MARK, CHAOS_PATH),
+                (MELTDOWN_MARK, MELTDOWN_PATH), (MAXIMAL_MARK, MAXIMAL_PATH)],
+    # Standalone looks: only the base file underneath, the grid switched off.
+    "TRIP": [(TRIP_MARK, TRIP_PATH)],
+    "TESLA 98": [(TESLA_MARK, TESLA_PATH)],
+    # Electro-punk over the synthwave grid, and its turned-up version.
+    "STEAMPUNK": [(INTENSE_MARK, INTENSE_PATH), (STEAMPUNK_MARK, STEAMPUNK_PATH)],
+    "STEAMPUNK MAX": [(INTENSE_MARK, INTENSE_PATH), (STEAMPUNK_MARK, STEAMPUNK_PATH),
+                      (STEAMPUNK_MAX_MARK, STEAMPUNK_MAX_PATH)],
+    # Everything at once, standalone on the base file.
+    "SINGULARITY": [(SINGULARITY_MARK, SINGULARITY_PATH)],
+    "SINGULARITY MAX": [(SINGULARITY_MARK, SINGULARITY_PATH),
+                        (SINGULARITY_MAX_MARK, SINGULARITY_MAX_PATH)],
+    "DMT 2013": [(SINGULARITY_MARK, SINGULARITY_PATH), (DMT_2013_MARK, DMT_2013_PATH)],
+    "DMT 2013 2": [(SINGULARITY_MARK, SINGULARITY_PATH), (DMT_2013_2_MARK, DMT_2013_2_PATH)],
+    "DMT 2013 NOLAG": [(SINGULARITY_MARK, SINGULARITY_PATH), (DMT_2013_NOLAG_MARK, DMT_2013_NOLAG_PATH)],
+    "TRUE DMT": [(SINGULARITY_MARK, SINGULARITY_PATH), (TRUE_DMT_MARK, TRUE_DMT_PATH)],
+}
+
+
+def mode_of(html):
+    if TRUE_DMT_MARK in html:  # before SINGULARITY: it includes that file
+        return "TRUE DMT"
+    if DMT_2013_NOLAG_MARK in html:  # before SINGULARITY: it includes that file
+        return "DMT 2013 NOLAG"
+    if DMT_2013_2_MARK in html:  # before SINGULARITY: it includes that file
+        return "DMT 2013 2"
+    if DMT_2013_MARK in html:  # before SINGULARITY: it includes that file
+        return "DMT 2013"
+    if SINGULARITY_MAX_MARK in html:  # before SINGULARITY: it includes that file
+        return "SINGULARITY MAX"
+    if SINGULARITY_MARK in html:
+        return "SINGULARITY"
+    if STEAMPUNK_MAX_MARK in html:
+        return "STEAMPUNK MAX"
+    if STEAMPUNK_MARK in html:
+        return "STEAMPUNK"
+    if TRIP_MARK in html:
+        return "TRIP"
+    if TESLA_MARK in html:
+        return "TESLA 98"
+    if MAXIMAL_MARK in html:
+        return "MAXIMAL"
+    if MELTDOWN_MARK in html:
+        return "MELTDOWN"
+    if CHAOS_MARK in html:
+        return "MAX CHAOS"
+    if INTENSE_MARK in html:
+        return "HIGH INTENSITY"
+    return "normal"
+
 BACKUP_DIR = os.path.join(HERE, "backup")
 
 WORKBENCH_SUBPATHS = [
@@ -220,17 +331,24 @@ def csp_allows_inline_styles(html):
     return False
 
 
-def load_css():
-    if not os.path.isfile(CSS_PATH):
-        fail(f"{CSS_PATH} not found")
-    css = read(CSS_PATH, encoding="utf-8-sig")  # utf-8-sig drops a BOM some editors add
+def load_css(path=CSS_PATH):
+    if not os.path.isfile(path):
+        fail(f"{path} not found")
+    css = read(path, encoding="utf-8-sig")  # utf-8-sig drops a BOM some editors add
     if not css.strip():
-        fail(f"{CSS_PATH} is empty")
+        fail(f"{path} is empty")
     for pattern, label in FORBIDDEN_CSS:
         hit = pattern.search(css)
         if hit:
             line = css.count("\n", 0, hit.start()) + 1
-            fail(f"{CSS_PATH} line {line} contains {label}; refusing to inject it")
+            fail(f"{path} line {line} contains {label}; refusing to inject it")
+    # An unclosed comment or block would silently swallow whatever comes after it
+    # (for example the intense rules), so require each file to be balanced on its own.
+    no_comments = re.sub(r"/\*.*?\*/", "", css, flags=re.DOTALL)
+    if "/*" in no_comments or "*/" in no_comments:
+        fail(f"{path} has an unclosed /* comment */; refusing to inject it")
+    if no_comments.count("{") != no_comments.count("}"):
+        fail(f"{path} has unbalanced {{ }} braces; refusing to inject it")
     return css
 
 
@@ -272,10 +390,15 @@ def apply_one(html_path, version, css):
     print(f"  Content-Security-Policy unchanged. Original kept at {backup}")
 
 
-def apply():
+def apply(mode="normal"):
     css = load_css()
+    # Extra files come after the normal CSS, so their rules override; each mark lets
+    # status report the mode. Every file is loaded (and checked) before anything is written.
+    for mark, path in MODES[mode]:
+        css = css + "\n" + mark + "\n" + load_css(path)
     for html_path, version in find_installs():
         apply_one(html_path, version, css)
+    print("Mode: " + mode)
     print("Quit VS Code fully and reopen it. Expect the 'installation appears to be corrupt' notice.")
 
 
@@ -297,7 +420,10 @@ def status():
     for html_path, version in find_installs():
         html = read(html_path)
         print(f"VS Code {version}: {html_path}")
-        print("  Neon grid CSS: " + ("applied" if START in html else "not applied"))
+        if START not in html:
+            print("  Neon grid CSS: not applied")
+        else:
+            print("  Neon grid CSS: applied (" + mode_of(html) + " mode)")
         current = csp_of(html)
         if current is None:
             csp_state = "MISSING"
@@ -320,12 +446,32 @@ def permission_hint():
 
 
 def main():
-    commands = {"apply": apply, "remove": remove, "status": status}
-    if len(sys.argv) != 2 or sys.argv[1] not in commands:
+    args = sys.argv[1:]
+    commands = {
+        ("apply",): apply,
+        ("apply", "--intense"): lambda: apply("HIGH INTENSITY"),
+        ("apply", "--chaos"): lambda: apply("MAX CHAOS"),
+        ("apply", "--meltdown"): lambda: apply("MELTDOWN"),
+        ("apply", "--maximal"): lambda: apply("MAXIMAL"),
+        ("apply", "--trip"): lambda: apply("TRIP"),
+        ("apply", "--tesla"): lambda: apply("TESLA 98"),
+        ("apply", "--steampunk"): lambda: apply("STEAMPUNK"),
+        ("apply", "--steampunk-max"): lambda: apply("STEAMPUNK MAX"),
+        ("apply", "--singularity"): lambda: apply("SINGULARITY"),
+        ("apply", "--singularity-max"): lambda: apply("SINGULARITY MAX"),
+        ("apply", "--dmt-2013"): lambda: apply("DMT 2013"),
+        ("apply", "--dmt-2013-2"): lambda: apply("DMT 2013 2"),
+        ("apply", "--dmt-2013-nolag"): lambda: apply("DMT 2013 NOLAG"),
+        ("apply", "--true-dmt"): lambda: apply("TRUE DMT"),
+        ("remove",): remove,
+        ("status",): status,
+    }
+    command = commands.get(tuple(args))
+    if command is None:
         print(__doc__.strip(), file=sys.stderr)
         sys.exit(2)
     try:
-        commands[sys.argv[1]]()
+        command()
     except PermissionError as e:
         fail(f"permission denied for {e.filename}. {permission_hint()}")
 

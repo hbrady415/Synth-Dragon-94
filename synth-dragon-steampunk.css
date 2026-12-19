@@ -1,0 +1,243 @@
+/* STEAMPUNK MODE: electro-punk, about 1891. Brass, copper, gaslight amber and
+   Tesla-coil lightning, over the synthwave grid. Layered on top of synth-dragon.css
+   and synth-dragon-intense.css only (not the disco modes) when applied with
+   --steampunk. Go back with any other mode. (This was the first "tesla" mode; the
+   Windows 98 look took over --tesla.)
+
+   Adds: brass and copper grid rails, two meshing brass gears turning in the corner,
+   violet-white lightning bolts that strike down from the top of the editor and
+   re-strike in new places, amber glows, and Copperplate type on tabs and status bar.
+
+   Lightning is drawn to stay seizure-safe: bolts change shape only while dark, and
+   each one strikes once every 2 seconds, so any spot sees at most about 1 strike per
+   second from the two bolt layers combined. Flash budget at any spot: strikes 1 +
+   grid 1 + gear teeth 0.4 = 2.4 per second, under the 3 per second limit. Bolts are
+   cut with clip-path and change shape in steps, so they repaint only when they
+   change. Text never moves; everything is click-through. "Reduce motion" stops it. */
+
+/* Grid: brass and copper rails, slow and mechanical (1 line per second), with an
+   amber gaslight glow. No color cycling. */
+.editor-group-container::before,
+.editor-group-container::after {
+  background-image:
+    linear-gradient(to bottom, #e0a84ac8 3px, transparent 3px),
+    linear-gradient(to right, #b8733398 2px, transparent 2px);
+  filter: drop-shadow(0 0 4px #ffb34780);
+  animation:
+    synthgrid-move 2s linear infinite,
+    synthgrid-fade 2s linear infinite;
+}
+
+.editor-group-container::before {
+  animation-delay: -1s, -1s;
+}
+
+/* Gears: two meshing brass gears in the bottom-right corner. The big one has 24
+   teeth and turns once per 60 s; the small one has 14 teeth and turns the other way
+   at the matching speed (60 x 14 / 24 = 35 s), so the teeth keep pace. */
+.editor-group-container > .editor-container {
+  position: relative;
+  overflow: clip;
+}
+
+.editor-group-container > .editor-container::before,
+.editor-group-container > .editor-container::after {
+  content: '';
+  position: absolute;
+  z-index: 5;
+  pointer-events: none;
+  opacity: 0.4;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle closest-side, #2a1808 0 16%, transparent 17%),
+    radial-gradient(circle closest-side, #e0a84a 0 30%, transparent 31%),
+    radial-gradient(circle closest-side, transparent 0 60%, #7a4a1c 61% 72%, transparent 73%),
+    radial-gradient(circle closest-side, #4a2f12 0 80%, transparent 81%),
+    repeating-conic-gradient(#b87333 0 var(--tooth), transparent var(--tooth) calc(var(--tooth) * 2));
+  -webkit-mask-image: radial-gradient(circle closest-side, #000 98%, transparent 100%);
+  mask-image: radial-gradient(circle closest-side, #000 98%, transparent 100%);
+}
+
+.editor-group-container > .editor-container::before {
+  --tooth: 7.5deg; /* 24 teeth */
+  width: 260px;
+  height: 260px;
+  right: -60px;
+  bottom: -60px;
+  animation: tesla-turn 60s linear infinite;
+}
+
+.editor-group-container > .editor-container::after {
+  --tooth: 12.857deg; /* 14 teeth */
+  width: 150px;
+  height: 150px;
+  right: 126px;
+  bottom: 126px;
+  animation: tesla-turn 35s linear infinite reverse;
+}
+
+@keyframes tesla-turn {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+/* Lightning: two layers of three bolts each, striking from the top edge of the
+   editor. Each layer has two bolt shapes and switches between them while dark.
+   overflow: clip keeps the bolts' joining edges (just above the top) hidden and
+   can never make the editor scrollable. */
+.part.editor .monaco-editor .overflow-guard {
+  overflow: clip;
+}
+
+.part.editor .monaco-editor .overflow-guard::before,
+.part.editor .monaco-editor .overflow-guard::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 6;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: 0;
+  background: linear-gradient(to bottom, #ffffff 0%, #e4d4ff 30%, #9a6bff 75%, #5a2cff 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 35%, transparent 62%);
+  mask-image: linear-gradient(to bottom, #000 35%, transparent 62%);
+}
+
+.part.editor .monaco-editor .overflow-guard::before {
+  clip-path: polygon(14% -2.0%, 7.7% 7.7%, 7.9% 15.2%, 9.5% 20.7%, 12.6% 26.6%, 7.4% 34.4%, 11.9% 41.2%, 6.4% 49.1%, 7.1% 54.9%, calc(6.4% + 5px) 49.1%, calc(11.9% + 5px) 41.2%, calc(7.4% + 5px) 34.4%, calc(12.6% + 5px) 26.6%, calc(9.5% + 5px) 20.7%, calc(7.9% + 5px) 15.2%, calc(7.7% + 5px) 7.7%, calc(14% + 5px) -2.0%, 47% -2.0%, 48.9% 7.4%, 53.6% 13.7%, 55.6% 21.3%, 50.9% 27.3%, 51.0% 33.7%, 54.4% 39.2%, 56.4% 46.1%, 54.7% 51.9%, 55.5% 57.8%, calc(54.7% + 5px) 51.9%, calc(56.4% + 5px) 46.1%, calc(54.4% + 5px) 39.2%, calc(51.0% + 5px) 33.7%, calc(50.9% + 5px) 27.3%, calc(55.6% + 5px) 21.3%, calc(53.6% + 5px) 13.7%, calc(48.9% + 5px) 7.4%, calc(47% + 5px) -2.0%, 81% -2.0%, 80.5% 4.6%, 81.3% 10.2%, 78.6% 16.1%, 75.8% 21.1%, 82.0% 26.9%, 77.2% 33.6%, 77.6% 41.4%, 80.9% 45.5%, calc(77.6% + 5px) 41.4%, calc(77.2% + 5px) 33.6%, calc(82.0% + 5px) 26.9%, calc(75.8% + 5px) 21.1%, calc(78.6% + 5px) 16.1%, calc(81.3% + 5px) 10.2%, calc(80.5% + 5px) 4.6%, calc(81% + 5px) -2.0%);
+  animation:
+    tesla-shape-a 4s steps(1, end) infinite,
+    tesla-strike 2s linear infinite;
+}
+
+.part.editor .monaco-editor .overflow-guard::after {
+  clip-path: polygon(6% -2.0%, 5.1% 6.6%, 6.9% 11.6%, 7.2% 17.8%, 4.9% 24.4%, 3.6% 32.3%, 2% 37.9%, 2% 43.2%, 3.0% 49.5%, 2% 51.3%, calc(3.0% + 5px) 49.5%, calc(2% + 5px) 43.2%, calc(2% + 5px) 37.9%, calc(3.6% + 5px) 32.3%, calc(4.9% + 5px) 24.4%, calc(7.2% + 5px) 17.8%, calc(6.9% + 5px) 11.6%, calc(5.1% + 5px) 6.6%, calc(6% + 5px) -2.0%, 36% -2.0%, 41.2% 5.9%, 37.7% 13.0%, 42.2% 20.1%, 45.1% 28.0%, 39.8% 34.5%, 45.5% 39.5%, 47.9% 45.1%, 48.3% 48.2%, calc(47.9% + 5px) 45.1%, calc(45.5% + 5px) 39.5%, calc(39.8% + 5px) 34.5%, calc(45.1% + 5px) 28.0%, calc(42.2% + 5px) 20.1%, calc(37.7% + 5px) 13.0%, calc(41.2% + 5px) 5.9%, calc(36% + 5px) -2.0%, 70% -2.0%, 70.3% 6.8%, 68.0% 14.7%, 70.8% 21.7%, 74.7% 26.7%, 73.2% 33.9%, 79.3% 39.2%, 75.1% 43.9%, 76.0% 49.5%, 80.9% 57.4%, 86.9% 59.6%, calc(80.9% + 5px) 57.4%, calc(76.0% + 5px) 49.5%, calc(75.1% + 5px) 43.9%, calc(79.3% + 5px) 39.2%, calc(73.2% + 5px) 33.9%, calc(74.7% + 5px) 26.7%, calc(70.8% + 5px) 21.7%, calc(68.0% + 5px) 14.7%, calc(70.3% + 5px) 6.8%, calc(70% + 5px) -2.0%);
+  animation:
+    tesla-shape-b 4s steps(1, end) infinite,
+    tesla-strike 2s linear infinite;
+  animation-delay: -1s, -1s;
+}
+
+/* Shapes switch at the midpoint of each 4 s cycle, which is the dark part of the
+   2 s strike cycle (strikes peak at 20-35% of it). */
+@keyframes tesla-shape-a {
+  0%   { clip-path: polygon(14% -2.0%, 7.7% 7.7%, 7.9% 15.2%, 9.5% 20.7%, 12.6% 26.6%, 7.4% 34.4%, 11.9% 41.2%, 6.4% 49.1%, 7.1% 54.9%, calc(6.4% + 5px) 49.1%, calc(11.9% + 5px) 41.2%, calc(7.4% + 5px) 34.4%, calc(12.6% + 5px) 26.6%, calc(9.5% + 5px) 20.7%, calc(7.9% + 5px) 15.2%, calc(7.7% + 5px) 7.7%, calc(14% + 5px) -2.0%, 47% -2.0%, 48.9% 7.4%, 53.6% 13.7%, 55.6% 21.3%, 50.9% 27.3%, 51.0% 33.7%, 54.4% 39.2%, 56.4% 46.1%, 54.7% 51.9%, 55.5% 57.8%, calc(54.7% + 5px) 51.9%, calc(56.4% + 5px) 46.1%, calc(54.4% + 5px) 39.2%, calc(51.0% + 5px) 33.7%, calc(50.9% + 5px) 27.3%, calc(55.6% + 5px) 21.3%, calc(53.6% + 5px) 13.7%, calc(48.9% + 5px) 7.4%, calc(47% + 5px) -2.0%, 81% -2.0%, 80.5% 4.6%, 81.3% 10.2%, 78.6% 16.1%, 75.8% 21.1%, 82.0% 26.9%, 77.2% 33.6%, 77.6% 41.4%, 80.9% 45.5%, calc(77.6% + 5px) 41.4%, calc(77.2% + 5px) 33.6%, calc(82.0% + 5px) 26.9%, calc(75.8% + 5px) 21.1%, calc(78.6% + 5px) 16.1%, calc(81.3% + 5px) 10.2%, calc(80.5% + 5px) 4.6%, calc(81% + 5px) -2.0%); }
+  50%  { clip-path: polygon(25% -2.0%, 21.8% 4.7%, 21.1% 10.5%, 22.9% 15.4%, 19.6% 20.5%, 20.0% 26.3%, 14.7% 33.0%, 17.7% 37.5%, 11.4% 42.2%, 15.5% 48.1%, calc(11.4% + 5px) 42.2%, calc(17.7% + 5px) 37.5%, calc(14.7% + 5px) 33.0%, calc(20.0% + 5px) 26.3%, calc(19.6% + 5px) 20.5%, calc(22.9% + 5px) 15.4%, calc(21.1% + 5px) 10.5%, calc(21.8% + 5px) 4.7%, calc(25% + 5px) -2.0%, 62% -2.0%, 66.2% 4.6%, 65.5% 10.4%, 62.9% 18.3%, 57.4% 25.7%, 51.4% 33.4%, 51.4% 38.3%, 46.0% 43.1%, 47.5% 50.7%, 46.9% 55.2%, 50.8% 59.1%, calc(46.9% + 5px) 55.2%, calc(47.5% + 5px) 50.7%, calc(46.0% + 5px) 43.1%, calc(51.4% + 5px) 38.3%, calc(51.4% + 5px) 33.4%, calc(57.4% + 5px) 25.7%, calc(62.9% + 5px) 18.3%, calc(65.5% + 5px) 10.4%, calc(66.2% + 5px) 4.6%, calc(62% + 5px) -2.0%, 90% -2.0%, 88.3% 6.3%, 87.0% 11.3%, 82.8% 17.5%, 80.3% 24.3%, 79.4% 31.9%, 84.5% 39.7%, 86.6% 46.9%, 82.1% 50.7%, calc(86.6% + 5px) 46.9%, calc(84.5% + 5px) 39.7%, calc(79.4% + 5px) 31.9%, calc(80.3% + 5px) 24.3%, calc(82.8% + 5px) 17.5%, calc(87.0% + 5px) 11.3%, calc(88.3% + 5px) 6.3%, calc(90% + 5px) -2.0%); }
+  100% { clip-path: polygon(25% -2.0%, 21.8% 4.7%, 21.1% 10.5%, 22.9% 15.4%, 19.6% 20.5%, 20.0% 26.3%, 14.7% 33.0%, 17.7% 37.5%, 11.4% 42.2%, 15.5% 48.1%, calc(11.4% + 5px) 42.2%, calc(17.7% + 5px) 37.5%, calc(14.7% + 5px) 33.0%, calc(20.0% + 5px) 26.3%, calc(19.6% + 5px) 20.5%, calc(22.9% + 5px) 15.4%, calc(21.1% + 5px) 10.5%, calc(21.8% + 5px) 4.7%, calc(25% + 5px) -2.0%, 62% -2.0%, 66.2% 4.6%, 65.5% 10.4%, 62.9% 18.3%, 57.4% 25.7%, 51.4% 33.4%, 51.4% 38.3%, 46.0% 43.1%, 47.5% 50.7%, 46.9% 55.2%, 50.8% 59.1%, calc(46.9% + 5px) 55.2%, calc(47.5% + 5px) 50.7%, calc(46.0% + 5px) 43.1%, calc(51.4% + 5px) 38.3%, calc(51.4% + 5px) 33.4%, calc(57.4% + 5px) 25.7%, calc(62.9% + 5px) 18.3%, calc(65.5% + 5px) 10.4%, calc(66.2% + 5px) 4.6%, calc(62% + 5px) -2.0%, 90% -2.0%, 88.3% 6.3%, 87.0% 11.3%, 82.8% 17.5%, 80.3% 24.3%, 79.4% 31.9%, 84.5% 39.7%, 86.6% 46.9%, 82.1% 50.7%, calc(86.6% + 5px) 46.9%, calc(84.5% + 5px) 39.7%, calc(79.4% + 5px) 31.9%, calc(80.3% + 5px) 24.3%, calc(82.8% + 5px) 17.5%, calc(87.0% + 5px) 11.3%, calc(88.3% + 5px) 6.3%, calc(90% + 5px) -2.0%); }
+}
+
+@keyframes tesla-shape-b {
+  0%   { clip-path: polygon(6% -2.0%, 5.1% 6.6%, 6.9% 11.6%, 7.2% 17.8%, 4.9% 24.4%, 3.6% 32.3%, 2% 37.9%, 2% 43.2%, 3.0% 49.5%, 2% 51.3%, calc(3.0% + 5px) 49.5%, calc(2% + 5px) 43.2%, calc(2% + 5px) 37.9%, calc(3.6% + 5px) 32.3%, calc(4.9% + 5px) 24.4%, calc(7.2% + 5px) 17.8%, calc(6.9% + 5px) 11.6%, calc(5.1% + 5px) 6.6%, calc(6% + 5px) -2.0%, 36% -2.0%, 41.2% 5.9%, 37.7% 13.0%, 42.2% 20.1%, 45.1% 28.0%, 39.8% 34.5%, 45.5% 39.5%, 47.9% 45.1%, 48.3% 48.2%, calc(47.9% + 5px) 45.1%, calc(45.5% + 5px) 39.5%, calc(39.8% + 5px) 34.5%, calc(45.1% + 5px) 28.0%, calc(42.2% + 5px) 20.1%, calc(37.7% + 5px) 13.0%, calc(41.2% + 5px) 5.9%, calc(36% + 5px) -2.0%, 70% -2.0%, 70.3% 6.8%, 68.0% 14.7%, 70.8% 21.7%, 74.7% 26.7%, 73.2% 33.9%, 79.3% 39.2%, 75.1% 43.9%, 76.0% 49.5%, 80.9% 57.4%, 86.9% 59.6%, calc(80.9% + 5px) 57.4%, calc(76.0% + 5px) 49.5%, calc(75.1% + 5px) 43.9%, calc(79.3% + 5px) 39.2%, calc(73.2% + 5px) 33.9%, calc(74.7% + 5px) 26.7%, calc(70.8% + 5px) 21.7%, calc(68.0% + 5px) 14.7%, calc(70.3% + 5px) 6.8%, calc(70% + 5px) -2.0%); }
+  50%  { clip-path: polygon(20% -2.0%, 18.7% 4.5%, 22.2% 12.3%, 17.7% 17.7%, 22.6% 25.3%, 16.9% 31.1%, 16.8% 38.7%, 23.1% 43.7%, calc(16.8% + 5px) 38.7%, calc(16.9% + 5px) 31.1%, calc(22.6% + 5px) 25.3%, calc(17.7% + 5px) 17.7%, calc(22.2% + 5px) 12.3%, calc(18.7% + 5px) 4.5%, calc(20% + 5px) -2.0%, 54% -2.0%, 58.5% 7.7%, 55.1% 15.6%, 58.5% 21.6%, 59.4% 29.2%, 54.1% 35.2%, 48.4% 41.9%, 52.1% 49.5%, 52.8% 55.9%, 57.6% 56.1%, calc(52.8% + 5px) 55.9%, calc(52.1% + 5px) 49.5%, calc(48.4% + 5px) 41.9%, calc(54.1% + 5px) 35.2%, calc(59.4% + 5px) 29.2%, calc(58.5% + 5px) 21.6%, calc(55.1% + 5px) 15.6%, calc(58.5% + 5px) 7.7%, calc(54% + 5px) -2.0%, 77% -2.0%, 75.1% 7.4%, 73.8% 13.5%, 74.4% 20.7%, 80.6% 25.2%, 80.2% 30.5%, 75.6% 35.9%, 70.7% 42.6%, 65.5% 46.7%, calc(70.7% + 5px) 42.6%, calc(75.6% + 5px) 35.9%, calc(80.2% + 5px) 30.5%, calc(80.6% + 5px) 25.2%, calc(74.4% + 5px) 20.7%, calc(73.8% + 5px) 13.5%, calc(75.1% + 5px) 7.4%, calc(77% + 5px) -2.0%); }
+  100% { clip-path: polygon(20% -2.0%, 18.7% 4.5%, 22.2% 12.3%, 17.7% 17.7%, 22.6% 25.3%, 16.9% 31.1%, 16.8% 38.7%, 23.1% 43.7%, calc(16.8% + 5px) 38.7%, calc(16.9% + 5px) 31.1%, calc(22.6% + 5px) 25.3%, calc(17.7% + 5px) 17.7%, calc(22.2% + 5px) 12.3%, calc(18.7% + 5px) 4.5%, calc(20% + 5px) -2.0%, 54% -2.0%, 58.5% 7.7%, 55.1% 15.6%, 58.5% 21.6%, 59.4% 29.2%, 54.1% 35.2%, 48.4% 41.9%, 52.1% 49.5%, 52.8% 55.9%, 57.6% 56.1%, calc(52.8% + 5px) 55.9%, calc(52.1% + 5px) 49.5%, calc(48.4% + 5px) 41.9%, calc(54.1% + 5px) 35.2%, calc(59.4% + 5px) 29.2%, calc(58.5% + 5px) 21.6%, calc(55.1% + 5px) 15.6%, calc(58.5% + 5px) 7.7%, calc(54% + 5px) -2.0%, 77% -2.0%, 75.1% 7.4%, 73.8% 13.5%, 74.4% 20.7%, 80.6% 25.2%, 80.2% 30.5%, 75.6% 35.9%, 70.7% 42.6%, 65.5% 46.7%, calc(70.7% + 5px) 42.6%, calc(75.6% + 5px) 35.9%, calc(80.2% + 5px) 30.5%, calc(80.6% + 5px) 25.2%, calc(74.4% + 5px) 20.7%, calc(73.8% + 5px) 13.5%, calc(75.1% + 5px) 7.4%, calc(77% + 5px) -2.0%); }
+}
+
+/* One strike per 2 s: a fast rise, a short crackle that varies by under 10% (so it
+   reads as sizzle, not as extra flashes), then a fade to dark. */
+@keyframes tesla-strike {
+  0%, 18%   { opacity: 0; }
+  21%       { opacity: 0.95; }
+  25%       { opacity: 0.87; }
+  29%       { opacity: 0.95; }
+  33%       { opacity: 0.88; }
+  45%, 100% { opacity: 0; }
+}
+
+/* Nested editors (peek, inline chat, comments) get no lightning of their own.
+   .part.editor is repeated so this outranks the bolt rules above. */
+.part.editor .monaco-editor .monaco-editor .overflow-guard::before,
+.part.editor .monaco-editor .monaco-editor .overflow-guard::after {
+  content: none;
+}
+
+/* Cursor: violet electric glow, same 0.5 s pulse as normal. */
+.monaco-editor .cursor {
+  animation: tesla-cursor 0.5s infinite linear;
+}
+
+@keyframes tesla-cursor {
+  0%   { box-shadow: 0 0 5px 0 #b48cff; }
+  100% { box-shadow: 0 0 32px 5px #8a5cff; }
+}
+
+/* Selection: amber gaslight glow. */
+.monaco-editor .selected-text {
+  box-shadow: 0 0 34px 6px #ffb34770;
+}
+
+/* Tooltip: brass border, amber glow pulse, electric current along the bottom. */
+.monaco-editor .monaco-hover {
+  border-color: #b87333 !important;
+  animation: tesla-tooltip 2s infinite linear;
+}
+
+@keyframes tesla-tooltip {
+  0%, 100% { box-shadow: 0 0 0 0 #ffb34700; }
+  50%      { box-shadow: 0 0 60px 0 #ffb34766; }
+}
+
+.monaco-editor .monaco-hover::after {
+  background-image: linear-gradient(
+    to right,
+    #5a2cff, #ffffff, #9a6bff, #5a2cff, #ffffff, #9a6bff, #5a2cff
+  );
+  animation: neonline 1.2s infinite linear;
+}
+
+.monaco-editor .line-numbers.active-line-number {
+  color: #ffb347;
+  text-shadow: 0 0 4px #ff8c00 !important;
+}
+
+/* Tabs: Copperplate type and a violet current running along the bottom of each. */
+.tabs-container > .tab .tab-label,
+.monaco-workbench .part.statusbar {
+  font-family: "Copperplate", "Copperplate Gothic Light", "Copperplate Gothic Bold", serif;
+  letter-spacing: 0.05em;
+}
+
+.tabs-container > .tab,
+.tabs-container > .tab.active {
+  background-image: linear-gradient(
+    to right,
+    #5a2cff00, #b48cff, #ffffff, #b48cff, #5a2cff00,
+    #5a2cff00, #b48cff, #ffffff, #b48cff, #5a2cff00
+  );
+  background-size: 200% 2px;
+  background-position: 0 100%;
+  background-repeat: no-repeat;
+  animation: chaos-tab-tesla 1.5s linear infinite;
+}
+
+@keyframes chaos-tab-tesla {
+  from { background-position: 0 100%; }
+  to   { background-position: 100% 100%; }
+}
+
+/* Status bar: polished brass plate. Static; VS Code's own background color is
+   covered, so a dark text shadow keeps the items readable. */
+.monaco-workbench .part.statusbar {
+  background-image: linear-gradient(
+    to bottom, #c8913fcc, #8a5a24cc 55%, #5a3a17cc
+  ) !important;
+  text-shadow: 0 0 3px #000, 0 0 2px #000;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .editor-group-container::before,
+  .editor-group-container::after,
+  .editor-group-container > .editor-container::before,
+  .editor-group-container > .editor-container::after,
+  .part.editor .monaco-editor .overflow-guard::before,
+  .part.editor .monaco-editor .overflow-guard::after,
+  .monaco-editor .cursor,
+  .monaco-editor .monaco-hover,
+  .monaco-editor .monaco-hover::after,
+  .tabs-container > .tab,
+  .tabs-container > .tab.active {
+    animation: none;
+  }
+}

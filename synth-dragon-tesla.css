@@ -1,0 +1,421 @@
+/* TESLA 98 MODE: Windows 98 meets Nikola Tesla's Colorado Springs lab, around 1899.
+   Applied with --tesla, on top of synth-dragon.css only. The neon grid is switched
+   off. Go back with any other mode.
+
+   - Windows classic chrome: gray beveled button tabs, a navy title-bar gradient on
+     the active tab, a teal "desktop" activity bar, a white tree-view side bar with
+     navy selection, a sunken gray status bar, yellow tooltips, dithered scrollbars,
+     Tahoma / MS Sans Serif type.
+   - Old-school hacker editor: black CRT screen, green phosphor text (comments in
+     dim green), scanlines and a slow rolling refresh band.
+   - Two MS Paint-style Tesla coils in the bottom corners of each editor, with
+     lightning arcing between their tops and sparks crackling up from them.
+
+   Safety: arcs change shape only while dark and each layer strikes once per 2 s,
+   so any spot sees at most about 1 strike per second; the refresh band passes once
+   per 7 s. Total well under 3 changes per second. Text never moves; everything
+   added is click-through. "Reduce motion" stops all animation. */
+
+/* ---- No grid --------------------------------------------------------------- */
+
+/* The two grid layers become the two Tesla coils (below). */
+.editor-group-container::before,
+.editor-group-container::after {
+  top: auto;
+  bottom: 0;
+  left: auto;
+  right: auto;
+  width: 80px;
+  height: 240px;
+  z-index: 7;
+  transform: none;
+  -webkit-mask-image: none;
+  mask-image: none;
+  mix-blend-mode: normal;
+  opacity: 0.92;
+  animation: none;
+  filter: drop-shadow(0 0 6px #00ffff66);
+  /* MS Paint-style coil, hard color steps, black outlines. Layers top first. */
+  background:
+    /* toroid: highlight, body, shadow */
+    radial-gradient(ellipse 14px 5px at 34px 14px, #ffffff 0 99%, transparent 100%),
+    radial-gradient(ellipse 38px 13px at 40px 18px, #c0c0c0 0 60%, #808080 61% 88%, #000 89% 99%, transparent 100%),
+    /* secondary coil: copper windings with a black outline */
+    repeating-linear-gradient(to bottom, #e08a3c 0 3px, #8b4513 3px 5px) 28px 30px / 24px 160px no-repeat,
+    linear-gradient(#000, #000) 26px 28px / 28px 164px no-repeat,
+    /* primary coil: thick windings */
+    repeating-linear-gradient(to bottom, #c87533 0 4px, #4a2a0a 4px 6px) 16px 190px / 48px 24px no-repeat,
+    linear-gradient(#000, #000) 14px 188px / 52px 28px no-repeat,
+    /* base: Windows-gray box with a bevel */
+    linear-gradient(#ffffff, #ffffff) 6px 214px / 68px 2px no-repeat,
+    linear-gradient(#808080, #808080) 6px 236px / 68px 2px no-repeat,
+    linear-gradient(#c0c0c0, #c0c0c0) 6px 214px / 68px 26px no-repeat,
+    linear-gradient(#000, #000) 4px 212px / 72px 28px no-repeat;
+}
+
+.editor-group-container::before {
+  left: 24px;
+}
+
+.editor-group-container::after {
+  right: 24px;
+}
+
+/* ---- Old-school hacker editor ------------------------------------------- */
+
+.part.editor .monaco-editor,
+.part.editor .monaco-editor-background,
+.part.editor .monaco-editor .margin,
+.part.editor .monaco-editor .inputarea.ime-input {
+  background-color: #000 !important;
+}
+
+.part.editor .monaco-editor .view-lines span {
+  color: #33ff66 !important;
+}
+
+/* Comments (italic in most themes), Copilot ghost text and inlay hints: dim green,
+   so suggestions never look like real code. */
+.part.editor .monaco-editor .view-lines .mtki,
+.part.editor .monaco-editor .view-lines .ghost-text-decoration,
+.part.editor .monaco-editor .view-lines .ghost-text-decoration *,
+.part.editor .monaco-editor .view-lines .ghost-text,
+.part.editor .monaco-editor .view-lines .ghost-text *,
+.part.editor .monaco-editor .view-lines [class*="inlay"],
+.part.editor .monaco-editor .view-lines [class*="inlay"] * {
+  color: #1c9c45 !important;
+}
+
+.part.editor .monaco-editor .view-lines {
+  text-shadow: 0 0 4px #33ff6680;
+}
+
+.part.editor .monaco-editor .line-numbers {
+  color: #1f7a3a !important;
+}
+
+.part.editor .monaco-editor .line-numbers.active-line-number {
+  color: #7dffa0 !important;
+  text-shadow: 0 0 4px #33ff66 !important;
+}
+
+/* Kill the neon glows from the base theme. */
+.mtk8:hover, .mtk9:hover, .mtk3:hover, .mtk6:hover, .mtk7:hover, .mtk10:hover {
+  text-shadow: 0 0 6px #33ff66;
+}
+
+.part.editor .monaco-editor .cursor {
+  background-color: #33ff66 !important;
+  box-shadow: 0 0 6px #33ff66;
+  animation: none;
+}
+
+/* Windows highlight navy for selections. */
+.part.editor .monaco-editor .selected-text {
+  background-color: #000080 !important;
+  box-shadow: none;
+}
+
+/* CRT: static scanlines and vignette, and a faint refresh band rolling down. */
+.editor-group-container > .editor-container {
+  position: relative;
+  overflow: clip;
+}
+
+.editor-group-container > .editor-container::before,
+.editor-group-container > .editor-container::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.editor-group-container > .editor-container::before {
+  top: 0;
+  bottom: 0;
+  background:
+    repeating-linear-gradient(to bottom, transparent 0 2px, #00000059 2px 3px),
+    radial-gradient(ellipse at center, transparent 55%, #000000a0 100%);
+}
+
+.editor-group-container > .editor-container::after {
+  top: -160px;
+  height: 160px;
+  background: linear-gradient(to bottom, transparent, #33ff6614 60%, #33ff6626 90%, transparent);
+  animation: tesla-refresh 7s linear infinite;
+}
+
+@keyframes tesla-refresh {
+  from { transform: translateY(0); }
+  to   { transform: translateY(calc(100vh + 160px)); }
+}
+
+/* ---- Lightning ------------------------------------------------------------ */
+
+/* Two layers: an arc between the coil tops plus a spark from each coil. Each layer
+   switches between two shapes while dark. overflow: clip keeps everything inside
+   the editor and can never make it scrollable. */
+.part.editor .monaco-editor .overflow-guard {
+  overflow: clip;
+}
+
+.part.editor .monaco-editor .overflow-guard::before,
+.part.editor .monaco-editor .overflow-guard::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 6;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(to right, #ffffff, #00ffff 30%, #ffffff 50%, #00ffff 70%, #ffffff);
+}
+
+.part.editor .monaco-editor .overflow-guard::before {
+  clip-path: polygon(calc(0% + 64px) calc(100% + -232px), calc(7.14% + 45px) calc(100% + -254.5px), calc(14.29% + 33.8px) calc(100% + -253px), calc(21.43% + 26.6px) calc(100% + -264.2px), calc(28.57% + 27px) calc(100% + -283.5px), calc(35.71% + 6.5px) calc(100% + -286.9px), calc(42.86% + 18px) calc(100% + -295.4px), calc(50% + 12.3px) calc(100% + -303.1px), calc(57.14% + -2.2px) calc(100% + -293px), calc(64.29% + -12.9px) calc(100% + -291px), calc(71.43% + -29.1px) calc(100% + -272px), calc(78.57% + -40px) calc(100% + -257.8px), calc(85.71% + -42.2px) calc(100% + -275px), calc(92.86% + -55.4px) calc(100% + -238.6px), calc(100% + -64px) calc(100% + -232px), calc(92.86% + -55.4px) calc(100% + -234.6px), calc(85.71% + -42.2px) calc(100% + -271px), calc(78.57% + -40px) calc(100% + -253.8px), calc(71.43% + -29.1px) calc(100% + -268px), calc(64.29% + -12.9px) calc(100% + -287px), calc(57.14% + -2.2px) calc(100% + -289px), calc(50% + 12.3px) calc(100% + -299.1px), calc(42.86% + 18px) calc(100% + -291.4px), calc(35.71% + 6.5px) calc(100% + -282.9px), calc(28.57% + 27px) calc(100% + -279.5px), calc(21.43% + 26.6px) calc(100% + -260.2px), calc(14.29% + 33.8px) calc(100% + -249px), calc(7.14% + 45px) calc(100% + -250.5px), calc(0% + 64px) calc(100% + -228px), calc(0% + 64px) calc(100% + -236px), calc(0% + 76.4px) calc(100% + -247.3px), calc(0% + 85.6px) calc(100% + -263.6px), calc(0% + 83.7px) calc(100% + -282.8px), calc(0% + 89px) calc(100% + -301.4px), calc(0% + 89.7px) calc(100% + -318.2px), calc(0% + 101.9px) calc(100% + -332.9px), calc(0% + 93.7px) calc(100% + -346.7px), calc(0% + 101.9px) calc(100% + -361.1px), calc(0% + 96.7px) calc(100% + -346.7px), calc(0% + 104.9px) calc(100% + -332.9px), calc(0% + 92.7px) calc(100% + -318.2px), calc(0% + 92px) calc(100% + -301.4px), calc(0% + 86.7px) calc(100% + -282.8px), calc(0% + 88.6px) calc(100% + -263.6px), calc(0% + 79.4px) calc(100% + -247.3px), calc(0% + 67px) calc(100% + -236px), calc(100% + -64px) calc(100% + -236px), calc(100% + -65.4px) calc(100% + -249.4px), calc(100% + -73.8px) calc(100% + -268.4px), calc(100% + -86.3px) calc(100% + -286.1px), calc(100% + -92.6px) calc(100% + -303.4px), calc(100% + -93.5px) calc(100% + -319.3px), calc(100% + -106.5px) calc(100% + -336.3px), calc(100% + -100.5px) calc(100% + -356.1px), calc(100% + -91.3px) calc(100% + -367.8px), calc(100% + -104px) calc(100% + -378.8px), calc(100% + -88.3px) calc(100% + -367.8px), calc(100% + -97.5px) calc(100% + -356.1px), calc(100% + -103.5px) calc(100% + -336.3px), calc(100% + -90.5px) calc(100% + -319.3px), calc(100% + -89.6px) calc(100% + -303.4px), calc(100% + -83.3px) calc(100% + -286.1px), calc(100% + -70.8px) calc(100% + -268.4px), calc(100% + -62.4px) calc(100% + -249.4px), calc(100% + -61px) calc(100% + -236px), calc(0% + 64px) calc(100% + -236px));
+  animation:
+    tesla-shape-a 4s steps(1, end) infinite,
+    tesla-strike 2s linear infinite;
+}
+
+.part.editor .monaco-editor .overflow-guard::after {
+  clip-path: polygon(calc(0% + 64px) calc(100% + -232px), calc(7.14% + 45.4px) calc(100% + -237.7px), calc(14.29% + 48px) calc(100% + -264.2px), calc(21.43% + 36.9px) calc(100% + -271.3px), calc(28.57% + 21.9px) calc(100% + -237.4px), calc(35.71% + 23.7px) calc(100% + -249.6px), calc(42.86% + 17.7px) calc(100% + -274.6px), calc(50% + 0.8px) calc(100% + -242.7px), calc(57.14% + 3.1px) calc(100% + -255.9px), calc(64.29% + -9.3px) calc(100% + -265.5px), calc(71.43% + -26.6px) calc(100% + -234.1px), calc(78.57% + -47.9px) calc(100% + -248.8px), calc(85.71% + -44.3px) calc(100% + -231.3px), calc(92.86% + -42.4px) calc(100% + -229px), calc(100% + -64px) calc(100% + -232px), calc(92.86% + -42.4px) calc(100% + -225px), calc(85.71% + -44.3px) calc(100% + -227.3px), calc(78.57% + -47.9px) calc(100% + -244.8px), calc(71.43% + -26.6px) calc(100% + -230.1px), calc(64.29% + -9.3px) calc(100% + -261.5px), calc(57.14% + 3.1px) calc(100% + -251.9px), calc(50% + 0.8px) calc(100% + -238.7px), calc(42.86% + 17.7px) calc(100% + -270.6px), calc(35.71% + 23.7px) calc(100% + -245.6px), calc(28.57% + 21.9px) calc(100% + -233.4px), calc(21.43% + 36.9px) calc(100% + -267.3px), calc(14.29% + 48px) calc(100% + -260.2px), calc(7.14% + 45.4px) calc(100% + -233.7px), calc(0% + 64px) calc(100% + -228px), calc(0% + 64px) calc(100% + -236px), calc(0% + 67.5px) calc(100% + -251.3px), calc(0% + 60.1px) calc(100% + -264.9px), calc(0% + 66.5px) calc(100% + -279.3px), calc(0% + 59.9px) calc(100% + -294.3px), calc(0% + 57px) calc(100% + -311.5px), calc(0% + 50.3px) calc(100% + -330.8px), calc(0% + 60px) calc(100% + -311.5px), calc(0% + 62.9px) calc(100% + -294.3px), calc(0% + 69.5px) calc(100% + -279.3px), calc(0% + 63.1px) calc(100% + -264.9px), calc(0% + 70.5px) calc(100% + -251.3px), calc(0% + 67px) calc(100% + -236px), calc(100% + -64px) calc(100% + -236px), calc(100% + -67.6px) calc(100% + -251.6px), calc(100% + -68.9px) calc(100% + -271.4px), calc(100% + -59px) calc(100% + -282px), calc(100% + -67.4px) calc(100% + -296px), calc(100% + -63.5px) calc(100% + -307.7px), calc(100% + -72.7px) calc(100% + -323.6px), calc(100% + -67.5px) calc(100% + -335.7px), calc(100% + -69.7px) calc(100% + -323.6px), calc(100% + -60.5px) calc(100% + -307.7px), calc(100% + -64.4px) calc(100% + -296px), calc(100% + -56px) calc(100% + -282px), calc(100% + -65.9px) calc(100% + -271.4px), calc(100% + -64.6px) calc(100% + -251.6px), calc(100% + -61px) calc(100% + -236px), calc(0% + 64px) calc(100% + -236px));
+  animation:
+    tesla-shape-b 4s steps(1, end) infinite,
+    tesla-strike 2s linear infinite;
+  animation-delay: -1s, -1s;
+}
+
+/* Shapes switch at the start of each strike cycle, while opacity is 0. */
+@keyframes tesla-shape-a {
+  0%   { clip-path: polygon(calc(0% + 64px) calc(100% + -232px), calc(7.14% + 45px) calc(100% + -254.5px), calc(14.29% + 33.8px) calc(100% + -253px), calc(21.43% + 26.6px) calc(100% + -264.2px), calc(28.57% + 27px) calc(100% + -283.5px), calc(35.71% + 6.5px) calc(100% + -286.9px), calc(42.86% + 18px) calc(100% + -295.4px), calc(50% + 12.3px) calc(100% + -303.1px), calc(57.14% + -2.2px) calc(100% + -293px), calc(64.29% + -12.9px) calc(100% + -291px), calc(71.43% + -29.1px) calc(100% + -272px), calc(78.57% + -40px) calc(100% + -257.8px), calc(85.71% + -42.2px) calc(100% + -275px), calc(92.86% + -55.4px) calc(100% + -238.6px), calc(100% + -64px) calc(100% + -232px), calc(92.86% + -55.4px) calc(100% + -234.6px), calc(85.71% + -42.2px) calc(100% + -271px), calc(78.57% + -40px) calc(100% + -253.8px), calc(71.43% + -29.1px) calc(100% + -268px), calc(64.29% + -12.9px) calc(100% + -287px), calc(57.14% + -2.2px) calc(100% + -289px), calc(50% + 12.3px) calc(100% + -299.1px), calc(42.86% + 18px) calc(100% + -291.4px), calc(35.71% + 6.5px) calc(100% + -282.9px), calc(28.57% + 27px) calc(100% + -279.5px), calc(21.43% + 26.6px) calc(100% + -260.2px), calc(14.29% + 33.8px) calc(100% + -249px), calc(7.14% + 45px) calc(100% + -250.5px), calc(0% + 64px) calc(100% + -228px), calc(0% + 64px) calc(100% + -236px), calc(0% + 76.4px) calc(100% + -247.3px), calc(0% + 85.6px) calc(100% + -263.6px), calc(0% + 83.7px) calc(100% + -282.8px), calc(0% + 89px) calc(100% + -301.4px), calc(0% + 89.7px) calc(100% + -318.2px), calc(0% + 101.9px) calc(100% + -332.9px), calc(0% + 93.7px) calc(100% + -346.7px), calc(0% + 101.9px) calc(100% + -361.1px), calc(0% + 96.7px) calc(100% + -346.7px), calc(0% + 104.9px) calc(100% + -332.9px), calc(0% + 92.7px) calc(100% + -318.2px), calc(0% + 92px) calc(100% + -301.4px), calc(0% + 86.7px) calc(100% + -282.8px), calc(0% + 88.6px) calc(100% + -263.6px), calc(0% + 79.4px) calc(100% + -247.3px), calc(0% + 67px) calc(100% + -236px), calc(100% + -64px) calc(100% + -236px), calc(100% + -65.4px) calc(100% + -249.4px), calc(100% + -73.8px) calc(100% + -268.4px), calc(100% + -86.3px) calc(100% + -286.1px), calc(100% + -92.6px) calc(100% + -303.4px), calc(100% + -93.5px) calc(100% + -319.3px), calc(100% + -106.5px) calc(100% + -336.3px), calc(100% + -100.5px) calc(100% + -356.1px), calc(100% + -91.3px) calc(100% + -367.8px), calc(100% + -104px) calc(100% + -378.8px), calc(100% + -88.3px) calc(100% + -367.8px), calc(100% + -97.5px) calc(100% + -356.1px), calc(100% + -103.5px) calc(100% + -336.3px), calc(100% + -90.5px) calc(100% + -319.3px), calc(100% + -89.6px) calc(100% + -303.4px), calc(100% + -83.3px) calc(100% + -286.1px), calc(100% + -70.8px) calc(100% + -268.4px), calc(100% + -62.4px) calc(100% + -249.4px), calc(100% + -61px) calc(100% + -236px), calc(0% + 64px) calc(100% + -236px)); }
+  50%  { clip-path: polygon(calc(0% + 64px) calc(100% + -232px), calc(7.14% + 44.2px) calc(100% + -258.8px), calc(14.29% + 42.5px) calc(100% + -281.5px), calc(21.43% + 36.6px) calc(100% + -269.7px), calc(28.57% + 35.5px) calc(100% + -305.6px), calc(35.71% + 30.7px) calc(100% + -315.7px), calc(42.86% + 18.8px) calc(100% + -329.3px), calc(50% + 6.4px) calc(100% + -328.8px), calc(57.14% + -15.9px) calc(100% + -322.2px), calc(64.29% + -21.5px) calc(100% + -304.1px), calc(71.43% + -35.2px) calc(100% + -283.7px), calc(78.57% + -44.7px) calc(100% + -262.6px), calc(85.71% + -56.8px) calc(100% + -258.5px), calc(92.86% + -65px) calc(100% + -259.6px), calc(100% + -64px) calc(100% + -232px), calc(92.86% + -65px) calc(100% + -255.6px), calc(85.71% + -56.8px) calc(100% + -254.5px), calc(78.57% + -44.7px) calc(100% + -258.6px), calc(71.43% + -35.2px) calc(100% + -279.7px), calc(64.29% + -21.5px) calc(100% + -300.1px), calc(57.14% + -15.9px) calc(100% + -318.2px), calc(50% + 6.4px) calc(100% + -324.8px), calc(42.86% + 18.8px) calc(100% + -325.3px), calc(35.71% + 30.7px) calc(100% + -311.7px), calc(28.57% + 35.5px) calc(100% + -301.6px), calc(21.43% + 36.6px) calc(100% + -265.7px), calc(14.29% + 42.5px) calc(100% + -277.5px), calc(7.14% + 44.2px) calc(100% + -254.8px), calc(0% + 64px) calc(100% + -228px), calc(0% + 64px) calc(100% + -236px), calc(0% + 61.7px) calc(100% + -254.3px), calc(0% + 64.5px) calc(100% + -266.6px), calc(0% + 56.7px) calc(100% + -283.2px), calc(0% + 58.5px) calc(100% + -300.3px), calc(0% + 57.6px) calc(100% + -318.7px), calc(0% + 64.6px) calc(100% + -335.2px), calc(0% + 57.4px) calc(100% + -351.9px), calc(0% + 69.4px) calc(100% + -362.9px), calc(0% + 60.4px) calc(100% + -351.9px), calc(0% + 67.6px) calc(100% + -335.2px), calc(0% + 60.6px) calc(100% + -318.7px), calc(0% + 61.5px) calc(100% + -300.3px), calc(0% + 59.7px) calc(100% + -283.2px), calc(0% + 67.5px) calc(100% + -266.6px), calc(0% + 64.7px) calc(100% + -254.3px), calc(0% + 67px) calc(100% + -236px), calc(100% + -64px) calc(100% + -236px), calc(100% + -56.4px) calc(100% + -247.8px), calc(100% + -53px) calc(100% + -259.4px), calc(100% + -50.7px) calc(100% + -272.5px), calc(100% + -61.8px) calc(100% + -291.3px), calc(100% + -62.8px) calc(100% + -310.4px), calc(100% + -58.3px) calc(100% + -326.1px), calc(100% + -51.8px) calc(100% + -338.3px), calc(100% + -44.3px) calc(100% + -349.9px), calc(100% + -56.7px) calc(100% + -360.2px), calc(100% + -41.3px) calc(100% + -349.9px), calc(100% + -48.8px) calc(100% + -338.3px), calc(100% + -55.3px) calc(100% + -326.1px), calc(100% + -59.8px) calc(100% + -310.4px), calc(100% + -58.8px) calc(100% + -291.3px), calc(100% + -47.7px) calc(100% + -272.5px), calc(100% + -50px) calc(100% + -259.4px), calc(100% + -53.4px) calc(100% + -247.8px), calc(100% + -61px) calc(100% + -236px), calc(0% + 64px) calc(100% + -236px)); }
+  100% { clip-path: polygon(calc(0% + 64px) calc(100% + -232px), calc(7.14% + 44.2px) calc(100% + -258.8px), calc(14.29% + 42.5px) calc(100% + -281.5px), calc(21.43% + 36.6px) calc(100% + -269.7px), calc(28.57% + 35.5px) calc(100% + -305.6px), calc(35.71% + 30.7px) calc(100% + -315.7px), calc(42.86% + 18.8px) calc(100% + -329.3px), calc(50% + 6.4px) calc(100% + -328.8px), calc(57.14% + -15.9px) calc(100% + -322.2px), calc(64.29% + -21.5px) calc(100% + -304.1px), calc(71.43% + -35.2px) calc(100% + -283.7px), calc(78.57% + -44.7px) calc(100% + -262.6px), calc(85.71% + -56.8px) calc(100% + -258.5px), calc(92.86% + -65px) calc(100% + -259.6px), calc(100% + -64px) calc(100% + -232px), calc(92.86% + -65px) calc(100% + -255.6px), calc(85.71% + -56.8px) calc(100% + -254.5px), calc(78.57% + -44.7px) calc(100% + -258.6px), calc(71.43% + -35.2px) calc(100% + -279.7px), calc(64.29% + -21.5px) calc(100% + -300.1px), calc(57.14% + -15.9px) calc(100% + -318.2px), calc(50% + 6.4px) calc(100% + -324.8px), calc(42.86% + 18.8px) calc(100% + -325.3px), calc(35.71% + 30.7px) calc(100% + -311.7px), calc(28.57% + 35.5px) calc(100% + -301.6px), calc(21.43% + 36.6px) calc(100% + -265.7px), calc(14.29% + 42.5px) calc(100% + -277.5px), calc(7.14% + 44.2px) calc(100% + -254.8px), calc(0% + 64px) calc(100% + -228px), calc(0% + 64px) calc(100% + -236px), calc(0% + 61.7px) calc(100% + -254.3px), calc(0% + 64.5px) calc(100% + -266.6px), calc(0% + 56.7px) calc(100% + -283.2px), calc(0% + 58.5px) calc(100% + -300.3px), calc(0% + 57.6px) calc(100% + -318.7px), calc(0% + 64.6px) calc(100% + -335.2px), calc(0% + 57.4px) calc(100% + -351.9px), calc(0% + 69.4px) calc(100% + -362.9px), calc(0% + 60.4px) calc(100% + -351.9px), calc(0% + 67.6px) calc(100% + -335.2px), calc(0% + 60.6px) calc(100% + -318.7px), calc(0% + 61.5px) calc(100% + -300.3px), calc(0% + 59.7px) calc(100% + -283.2px), calc(0% + 67.5px) calc(100% + -266.6px), calc(0% + 64.7px) calc(100% + -254.3px), calc(0% + 67px) calc(100% + -236px), calc(100% + -64px) calc(100% + -236px), calc(100% + -56.4px) calc(100% + -247.8px), calc(100% + -53px) calc(100% + -259.4px), calc(100% + -50.7px) calc(100% + -272.5px), calc(100% + -61.8px) calc(100% + -291.3px), calc(100% + -62.8px) calc(100% + -310.4px), calc(100% + -58.3px) calc(100% + -326.1px), calc(100% + -51.8px) calc(100% + -338.3px), calc(100% + -44.3px) calc(100% + -349.9px), calc(100% + -56.7px) calc(100% + -360.2px), calc(100% + -41.3px) calc(100% + -349.9px), calc(100% + -48.8px) calc(100% + -338.3px), calc(100% + -55.3px) calc(100% + -326.1px), calc(100% + -59.8px) calc(100% + -310.4px), calc(100% + -58.8px) calc(100% + -291.3px), calc(100% + -47.7px) calc(100% + -272.5px), calc(100% + -50px) calc(100% + -259.4px), calc(100% + -53.4px) calc(100% + -247.8px), calc(100% + -61px) calc(100% + -236px), calc(0% + 64px) calc(100% + -236px)); }
+}
+
+@keyframes tesla-shape-b {
+  0%   { clip-path: polygon(calc(0% + 64px) calc(100% + -232px), calc(7.14% + 45.4px) calc(100% + -237.7px), calc(14.29% + 48px) calc(100% + -264.2px), calc(21.43% + 36.9px) calc(100% + -271.3px), calc(28.57% + 21.9px) calc(100% + -237.4px), calc(35.71% + 23.7px) calc(100% + -249.6px), calc(42.86% + 17.7px) calc(100% + -274.6px), calc(50% + 0.8px) calc(100% + -242.7px), calc(57.14% + 3.1px) calc(100% + -255.9px), calc(64.29% + -9.3px) calc(100% + -265.5px), calc(71.43% + -26.6px) calc(100% + -234.1px), calc(78.57% + -47.9px) calc(100% + -248.8px), calc(85.71% + -44.3px) calc(100% + -231.3px), calc(92.86% + -42.4px) calc(100% + -229px), calc(100% + -64px) calc(100% + -232px), calc(92.86% + -42.4px) calc(100% + -225px), calc(85.71% + -44.3px) calc(100% + -227.3px), calc(78.57% + -47.9px) calc(100% + -244.8px), calc(71.43% + -26.6px) calc(100% + -230.1px), calc(64.29% + -9.3px) calc(100% + -261.5px), calc(57.14% + 3.1px) calc(100% + -251.9px), calc(50% + 0.8px) calc(100% + -238.7px), calc(42.86% + 17.7px) calc(100% + -270.6px), calc(35.71% + 23.7px) calc(100% + -245.6px), calc(28.57% + 21.9px) calc(100% + -233.4px), calc(21.43% + 36.9px) calc(100% + -267.3px), calc(14.29% + 48px) calc(100% + -260.2px), calc(7.14% + 45.4px) calc(100% + -233.7px), calc(0% + 64px) calc(100% + -228px), calc(0% + 64px) calc(100% + -236px), calc(0% + 67.5px) calc(100% + -251.3px), calc(0% + 60.1px) calc(100% + -264.9px), calc(0% + 66.5px) calc(100% + -279.3px), calc(0% + 59.9px) calc(100% + -294.3px), calc(0% + 57px) calc(100% + -311.5px), calc(0% + 50.3px) calc(100% + -330.8px), calc(0% + 60px) calc(100% + -311.5px), calc(0% + 62.9px) calc(100% + -294.3px), calc(0% + 69.5px) calc(100% + -279.3px), calc(0% + 63.1px) calc(100% + -264.9px), calc(0% + 70.5px) calc(100% + -251.3px), calc(0% + 67px) calc(100% + -236px), calc(100% + -64px) calc(100% + -236px), calc(100% + -67.6px) calc(100% + -251.6px), calc(100% + -68.9px) calc(100% + -271.4px), calc(100% + -59px) calc(100% + -282px), calc(100% + -67.4px) calc(100% + -296px), calc(100% + -63.5px) calc(100% + -307.7px), calc(100% + -72.7px) calc(100% + -323.6px), calc(100% + -67.5px) calc(100% + -335.7px), calc(100% + -69.7px) calc(100% + -323.6px), calc(100% + -60.5px) calc(100% + -307.7px), calc(100% + -64.4px) calc(100% + -296px), calc(100% + -56px) calc(100% + -282px), calc(100% + -65.9px) calc(100% + -271.4px), calc(100% + -64.6px) calc(100% + -251.6px), calc(100% + -61px) calc(100% + -236px), calc(0% + 64px) calc(100% + -236px)); }
+  50%  { clip-path: polygon(calc(0% + 64px) calc(100% + -232px), calc(7.14% + 66.5px) calc(100% + -257.6px), calc(14.29% + 47.2px) calc(100% + -280.4px), calc(21.43% + 38.7px) calc(100% + -264.7px), calc(28.57% + 29.7px) calc(100% + -301.4px), calc(35.71% + 30.2px) calc(100% + -308.2px), calc(42.86% + 12.9px) calc(100% + -295.3px), calc(50% + 5.4px) calc(100% + -281.3px), calc(57.14% + -12.9px) calc(100% + -300.8px), calc(64.29% + -9.2px) calc(100% + -296.8px), calc(71.43% + -19.1px) calc(100% + -290.2px), calc(78.57% + -31.1px) calc(100% + -252.8px), calc(85.71% + -44.3px) calc(100% + -244.6px), calc(92.86% + -47.8px) calc(100% + -247px), calc(100% + -64px) calc(100% + -232px), calc(92.86% + -47.8px) calc(100% + -243px), calc(85.71% + -44.3px) calc(100% + -240.6px), calc(78.57% + -31.1px) calc(100% + -248.8px), calc(71.43% + -19.1px) calc(100% + -286.2px), calc(64.29% + -9.2px) calc(100% + -292.8px), calc(57.14% + -12.9px) calc(100% + -296.8px), calc(50% + 5.4px) calc(100% + -277.3px), calc(42.86% + 12.9px) calc(100% + -291.3px), calc(35.71% + 30.2px) calc(100% + -304.2px), calc(28.57% + 29.7px) calc(100% + -297.4px), calc(21.43% + 38.7px) calc(100% + -260.7px), calc(14.29% + 47.2px) calc(100% + -276.4px), calc(7.14% + 66.5px) calc(100% + -253.6px), calc(0% + 64px) calc(100% + -228px), calc(0% + 64px) calc(100% + -236px), calc(0% + 62.1px) calc(100% + -249.1px), calc(0% + 65.1px) calc(100% + -264.7px), calc(0% + 64.4px) calc(100% + -283.9px), calc(0% + 65.1px) calc(100% + -298.9px), calc(0% + 71.9px) calc(100% + -314.2px), calc(0% + 65.6px) calc(100% + -333.7px), calc(0% + 78.3px) calc(100% + -350.1px), calc(0% + 90.3px) calc(100% + -364.8px), calc(0% + 90px) calc(100% + -382.3px), calc(0% + 93.3px) calc(100% + -364.8px), calc(0% + 81.3px) calc(100% + -350.1px), calc(0% + 68.6px) calc(100% + -333.7px), calc(0% + 74.9px) calc(100% + -314.2px), calc(0% + 68.1px) calc(100% + -298.9px), calc(0% + 67.4px) calc(100% + -283.9px), calc(0% + 68.1px) calc(100% + -264.7px), calc(0% + 65.1px) calc(100% + -249.1px), calc(0% + 67px) calc(100% + -236px), calc(100% + -64px) calc(100% + -236px), calc(100% + -69.8px) calc(100% + -254.7px), calc(100% + -74px) calc(100% + -265px), calc(100% + -87.4px) calc(100% + -284.9px), calc(100% + -90.8px) calc(100% + -303.4px), calc(100% + -95px) calc(100% + -315.8px), calc(100% + -97px) calc(100% + -329.7px), calc(100% + -91.4px) calc(100% + -340.7px), calc(100% + -93.4px) calc(100% + -359.4px), calc(100% + -88.4px) calc(100% + -340.7px), calc(100% + -94px) calc(100% + -329.7px), calc(100% + -92px) calc(100% + -315.8px), calc(100% + -87.8px) calc(100% + -303.4px), calc(100% + -84.4px) calc(100% + -284.9px), calc(100% + -71px) calc(100% + -265px), calc(100% + -66.8px) calc(100% + -254.7px), calc(100% + -61px) calc(100% + -236px), calc(0% + 64px) calc(100% + -236px)); }
+  100% { clip-path: polygon(calc(0% + 64px) calc(100% + -232px), calc(7.14% + 66.5px) calc(100% + -257.6px), calc(14.29% + 47.2px) calc(100% + -280.4px), calc(21.43% + 38.7px) calc(100% + -264.7px), calc(28.57% + 29.7px) calc(100% + -301.4px), calc(35.71% + 30.2px) calc(100% + -308.2px), calc(42.86% + 12.9px) calc(100% + -295.3px), calc(50% + 5.4px) calc(100% + -281.3px), calc(57.14% + -12.9px) calc(100% + -300.8px), calc(64.29% + -9.2px) calc(100% + -296.8px), calc(71.43% + -19.1px) calc(100% + -290.2px), calc(78.57% + -31.1px) calc(100% + -252.8px), calc(85.71% + -44.3px) calc(100% + -244.6px), calc(92.86% + -47.8px) calc(100% + -247px), calc(100% + -64px) calc(100% + -232px), calc(92.86% + -47.8px) calc(100% + -243px), calc(85.71% + -44.3px) calc(100% + -240.6px), calc(78.57% + -31.1px) calc(100% + -248.8px), calc(71.43% + -19.1px) calc(100% + -286.2px), calc(64.29% + -9.2px) calc(100% + -292.8px), calc(57.14% + -12.9px) calc(100% + -296.8px), calc(50% + 5.4px) calc(100% + -277.3px), calc(42.86% + 12.9px) calc(100% + -291.3px), calc(35.71% + 30.2px) calc(100% + -304.2px), calc(28.57% + 29.7px) calc(100% + -297.4px), calc(21.43% + 38.7px) calc(100% + -260.7px), calc(14.29% + 47.2px) calc(100% + -276.4px), calc(7.14% + 66.5px) calc(100% + -253.6px), calc(0% + 64px) calc(100% + -228px), calc(0% + 64px) calc(100% + -236px), calc(0% + 62.1px) calc(100% + -249.1px), calc(0% + 65.1px) calc(100% + -264.7px), calc(0% + 64.4px) calc(100% + -283.9px), calc(0% + 65.1px) calc(100% + -298.9px), calc(0% + 71.9px) calc(100% + -314.2px), calc(0% + 65.6px) calc(100% + -333.7px), calc(0% + 78.3px) calc(100% + -350.1px), calc(0% + 90.3px) calc(100% + -364.8px), calc(0% + 90px) calc(100% + -382.3px), calc(0% + 93.3px) calc(100% + -364.8px), calc(0% + 81.3px) calc(100% + -350.1px), calc(0% + 68.6px) calc(100% + -333.7px), calc(0% + 74.9px) calc(100% + -314.2px), calc(0% + 68.1px) calc(100% + -298.9px), calc(0% + 67.4px) calc(100% + -283.9px), calc(0% + 68.1px) calc(100% + -264.7px), calc(0% + 65.1px) calc(100% + -249.1px), calc(0% + 67px) calc(100% + -236px), calc(100% + -64px) calc(100% + -236px), calc(100% + -69.8px) calc(100% + -254.7px), calc(100% + -74px) calc(100% + -265px), calc(100% + -87.4px) calc(100% + -284.9px), calc(100% + -90.8px) calc(100% + -303.4px), calc(100% + -95px) calc(100% + -315.8px), calc(100% + -97px) calc(100% + -329.7px), calc(100% + -91.4px) calc(100% + -340.7px), calc(100% + -93.4px) calc(100% + -359.4px), calc(100% + -88.4px) calc(100% + -340.7px), calc(100% + -94px) calc(100% + -329.7px), calc(100% + -92px) calc(100% + -315.8px), calc(100% + -87.8px) calc(100% + -303.4px), calc(100% + -84.4px) calc(100% + -284.9px), calc(100% + -71px) calc(100% + -265px), calc(100% + -66.8px) calc(100% + -254.7px), calc(100% + -61px) calc(100% + -236px), calc(0% + 64px) calc(100% + -236px)); }
+}
+
+/* One strike per 2 s; the crackle varies under 10%, so it is one flash, not many. */
+@keyframes tesla-strike {
+  0%, 18%   { opacity: 0; }
+  21%       { opacity: 0.95; }
+  25%       { opacity: 0.87; }
+  29%       { opacity: 0.95; }
+  33%       { opacity: 0.88; }
+  45%, 100% { opacity: 0; }
+}
+
+/* Nested editors (peek, inline chat, comments): no lightning, no coils' arcs. */
+.part.editor .monaco-editor .monaco-editor .overflow-guard::before,
+.part.editor .monaco-editor .monaco-editor .overflow-guard::after {
+  content: none;
+}
+
+/* ---- Windows classic chrome --------------------------------------------- */
+
+/* Windows colors go in through VS Code's own theme variables where possible, so
+   icons, hover rows, inputs and git colors all follow along. */
+.editor-group-container > .title,
+.monaco-workbench .part.sidebar,
+.monaco-workbench .part.auxiliarybar {
+  --vscode-icon-foreground: #000;
+  --vscode-foreground: #000;
+  --vscode-sideBar-foreground: #000;
+  --vscode-sideBarTitle-foreground: #000;
+  --vscode-sideBarSectionHeader-foreground: #000;
+  --vscode-sideBarSectionHeader-background: #c0c0c0;
+  --vscode-list-hoverBackground: #e0e0e0;
+  --vscode-list-hoverForeground: #000;
+  --vscode-list-activeSelectionBackground: #000080;
+  --vscode-list-activeSelectionForeground: #fff;
+  --vscode-list-activeSelectionIconForeground: #fff;
+  --vscode-list-inactiveSelectionBackground: #000080;
+  --vscode-list-inactiveSelectionForeground: #fff;
+  --vscode-list-focusOutline: #000;
+  --vscode-input-background: #fff;
+  --vscode-input-foreground: #000;
+  --vscode-input-border: #808080;
+  --vscode-tab-inactiveForeground: #000;
+  --vscode-tab-unfocusedInactiveForeground: #000;
+  --vscode-tab-activeForeground: #fff;
+  --vscode-tab-unfocusedActiveForeground: #fff;
+  --vscode-tab-selectedForeground: #000;
+  /* Anything drawn on the side bar's own background (sticky folder headers in the
+     explorer, empty space) is white like the tree view, never the dark theme color
+     behind black text. */
+  --vscode-sideBar-background: #ffffff;
+  --vscode-sideBarStickyScroll-background: #ffffff;
+  --vscode-tree-inactiveIndentGuidesStroke: #c0c0c0;
+  --vscode-tree-indentGuidesStroke: #808080;
+  /* Git and problem colors, darkened so they read on white instead of black. */
+  --vscode-gitDecoration-modifiedResourceForeground: #6a4000;
+  --vscode-gitDecoration-untrackedResourceForeground: #006400;
+  --vscode-gitDecoration-addedResourceForeground: #006400;
+  --vscode-gitDecoration-deletedResourceForeground: #a00000;
+  --vscode-gitDecoration-renamedResourceForeground: #004a6a;
+  --vscode-gitDecoration-conflictingResourceForeground: #8a008a;
+  --vscode-gitDecoration-ignoredResourceForeground: #505050;
+  --vscode-gitDecoration-stageModifiedResourceForeground: #6a4000;
+  --vscode-gitDecoration-stageDeletedResourceForeground: #a00000;
+  --vscode-gitDecoration-submoduleResourceForeground: #004a6a;
+  --vscode-list-errorForeground: #c00000;
+  --vscode-list-warningForeground: #6a4000;
+  --vscode-list-deemphasizedForeground: #505050;
+  --vscode-descriptionForeground: #404040;
+}
+
+/* File names on the navy active tab and selected rows are always white (black
+   or a git color there would be unreadable). Elsewhere they sit on white or gray
+   and keep their (darkened) git colors. */
+.monaco-workbench .part.sidebar .monaco-list-row.selected .label-name,
+.monaco-workbench .part.auxiliarybar .monaco-list-row.selected .label-name,
+.monaco-workbench .part.sidebar .monaco-list-row.selected .label-description,
+.monaco-workbench .part.auxiliarybar .monaco-list-row.selected .label-description,
+.monaco-workbench .part.sidebar .monaco-list-row.selected .monaco-icon-label::after,
+.monaco-workbench .part.auxiliarybar .monaco-list-row.selected .monaco-icon-label::after,
+.tabs-container > .tab.active .label-name,
+.tabs-container > .tab.active .label-description {
+  color: #ffffff !important;
+}
+
+/* The window title (it shows the file name) stays white on the navy title bar. */
+.monaco-workbench .part.titlebar {
+  --vscode-titleBar-activeForeground: #ffffff;
+  --vscode-titleBar-inactiveForeground: #d0d0d0;
+}
+
+/* Breadcrumbs under the tabs: black on gray like the rest of the title area. */
+.editor-group-container > .title .breadcrumbs-control {
+  --vscode-breadcrumb-background: #c0c0c0;
+  --vscode-breadcrumb-foreground: #000000;
+  --vscode-breadcrumb-focusForeground: #000080;
+  --vscode-breadcrumb-activeSelectionForeground: #000080;
+  background-color: #c0c0c0 !important;
+}
+
+.tabs-container > .tab.active {
+  --vscode-icon-foreground: #fff;
+}
+
+/* Raised and sunken bevels, as in Windows 95/98. */
+.editor-group-container > .title,
+.monaco-workbench .part.statusbar,
+.monaco-workbench .part.sidebar,
+.monaco-workbench .part.auxiliarybar,
+.monaco-workbench .part.panel {
+  font-family: Tahoma, "Microsoft Sans Serif", "MS Sans Serif", Geneva, sans-serif !important;
+}
+
+.editor-group-container > .title,
+.editor-group-container > .title .tabs-and-actions-container {
+  background-color: #c0c0c0 !important;
+}
+
+.tabs-container > .tab {
+  background-color: #c0c0c0 !important;
+  box-shadow:
+    inset -1px -1px #0a0a0a, inset 1px 1px #ffffff,
+    inset -2px -2px #808080, inset 2px 2px #dfdfdf !important;
+}
+
+/* Active tab: a Windows title bar. */
+.tabs-container > .tab.active {
+  background-image: linear-gradient(to right, #000080, #1084d0) !important;
+}
+
+/* Status bar: gray, with each item in a sunken panel. */
+.monaco-workbench .part.statusbar {
+  background-color: #c0c0c0 !important;
+  border-top: 1px solid #ffffff !important;
+}
+
+.monaco-workbench .part.statusbar,
+.monaco-workbench .part.statusbar * {
+  color: #000 !important;
+}
+
+.monaco-workbench .part.statusbar .statusbar-item {
+  box-shadow: inset 1px 1px #808080, inset -1px -1px #ffffff;
+}
+
+/* Title bar: active-window navy gradient. */
+.monaco-workbench .part.titlebar {
+  background: linear-gradient(to right, #000080, #1084d0) !important;
+  color: #fff !important;
+}
+
+/* Activity bar: the classic teal desktop. */
+.monaco-workbench .part.activitybar,
+.monaco-workbench .part.activitybar > .content {
+  background-color: #008080 !important;
+}
+
+/* Side bars: gray window with a white tree view, black text, navy selection. */
+.monaco-workbench .part.sidebar,
+.monaco-workbench .part.auxiliarybar,
+.monaco-workbench .part.sidebar .pane-header,
+.monaco-workbench .part.auxiliarybar .pane-header {
+  background-color: #c0c0c0 !important;
+  color: #000 !important;
+}
+
+.monaco-workbench .part.sidebar .monaco-list,
+.monaco-workbench .part.sidebar .monaco-list-rows,
+.monaco-workbench .part.auxiliarybar .monaco-list,
+.monaco-workbench .part.auxiliarybar .monaco-list-rows {
+  background-color: #ffffff !important;
+}
+
+/* Scrollbars: beveled gray thumbs everywhere; the dithered track only outside
+   editors, where it would cover the overview ruler (git and problem markers). */
+.monaco-scrollable-element > .scrollbar > .slider {
+  background: #c0c0c0 !important;
+  box-shadow:
+    inset -1px -1px #0a0a0a, inset 1px 1px #ffffff,
+    inset -2px -2px #808080, inset 2px 2px #dfdfdf !important;
+}
+
+.monaco-scrollable-element:not(.editor-scrollable) > .scrollbar.vertical,
+.monaco-scrollable-element:not(.editor-scrollable) > .scrollbar.horizontal {
+  background: repeating-conic-gradient(#c0c0c0 0 25%, #ffffff 0 50%) 0 0 / 2px 2px;
+}
+
+/* Tooltips: Windows yellow, black text, hard shadow, no glow. */
+.monaco-editor .monaco-hover {
+  background-color: #ffffe1 !important;
+  border: 1px solid #000 !important;
+  border-radius: 0 !important;
+  box-shadow: 2px 2px 0 #000 !important;
+  font-family: Tahoma, "Microsoft Sans Serif", Geneva, sans-serif;
+  animation: none;
+}
+
+.monaco-editor .monaco-hover,
+.monaco-editor .monaco-hover * {
+  color: #000 !important;
+}
+
+.monaco-editor .monaco-hover a,
+.monaco-editor .monaco-hover a * {
+  color: #0000ee !important; /* classic link blue */
+}
+
+.monaco-editor .monaco-hover::after {
+  content: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .editor-group-container > .editor-container::after,
+  .part.editor .monaco-editor .overflow-guard::before,
+  .part.editor .monaco-editor .overflow-guard::after {
+    animation: none;
+  }
+}

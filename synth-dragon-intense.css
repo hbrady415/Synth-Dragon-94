@@ -1,0 +1,80 @@
+/* HIGH INTENSITY MODE. Layered on top of synth-dragon.css only when applied with
+   --intense. Remove it with a plain `apply` (no flag).
+
+   Rules followed so it stays smooth and safe:
+   - The grid only animates transform, opacity and filter, which the GPU handles
+     without repainting. The cursor glow, tooltip glow and tooltip underline
+     repaint each frame, as in normal mode, but they are small.
+   - Nothing flashes: colors cycle smoothly, and brightness never pulses faster than
+     the normal theme's cursor (2 per second), well under the 3-per-second limit
+     used for photosensitivity guidelines.
+   - Lines stay at least as thick as the normal mode, so they do not shimmer.
+   - The OS "Reduce motion" setting still turns all of it off. */
+
+/* Grid: 2.7x faster, brighter and thicker, and cycling through the rainbow.
+   Both layers keep the same duration and a half-cycle offset, so the cross-fade
+   still hides each layer's loop reset. */
+.editor-group-container::before,
+.editor-group-container::after {
+  background-image:
+    linear-gradient(to bottom, #ff2a9d90 4px, transparent 4px),
+    linear-gradient(to right, #00f0ff70 3px, transparent 3px);
+  animation:
+    synthgrid-move 1.2s linear infinite,
+    synthgrid-fade 1.2s linear infinite,
+    intense-rainbow 6s linear infinite;
+}
+
+.editor-group-container::before {
+  animation-delay: -0.6s, -0.6s, 0s;
+}
+
+@keyframes intense-rainbow {
+  from {
+    filter: hue-rotate(0deg) saturate(1.6) brightness(1.15);
+  }
+  to {
+    filter: hue-rotate(360deg) saturate(1.6) brightness(1.15);
+  }
+}
+
+/* Cursor: color cycling. Same 0.5s glow pulse as normal mode. */
+.monaco-editor .cursor {
+  animation:
+    cursor 0.5s infinite linear,
+    intense-rainbow 3s linear infinite;
+}
+
+/* Selection: bigger glow. No color cycling here: VS Code re-creates selection
+   elements while you type, which would restart the cycle and snap the color. */
+.monaco-editor .selected-text {
+  box-shadow: 0 0 45px 8px #ff008d80;
+}
+
+/* Tooltips: faster glow pulse and a rainbow underline. The tooltip itself is not
+   color-filtered, so its text stays crisp and its colors stay readable. */
+.monaco-editor .monaco-hover {
+  animation: tooltippulse 2s infinite linear;
+}
+
+.monaco-editor .monaco-hover::after {
+  height: 5px;
+  /* The spectrum appears twice across the 200%-wide background, so shifting it by
+     100% each cycle lines up exactly and the underline never jumps. */
+  background-image: linear-gradient(
+    to right,
+    #ff2a2a, #ff9a00, #f6ff00, #2aff6a, #00e0ff, #5a5aff, #d42aff,
+    #ff2a2a, #ff9a00, #f6ff00, #2aff6a, #00e0ff, #5a5aff, #d42aff, #ff2a2a
+  );
+  animation: neonline 0.8s infinite linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .editor-group-container::before,
+  .editor-group-container::after,
+  .monaco-editor .cursor,
+  .monaco-editor .monaco-hover,
+  .monaco-editor .monaco-hover::after {
+    animation: none;
+  }
+}

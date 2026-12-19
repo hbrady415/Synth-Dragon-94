@@ -1,0 +1,802 @@
+/* DMT 2013 NOLAG: DMT 2013 2 (turning spiral staircase, a girl with an
+   umbrella climbing it toward the spinning globe) tuned to run smoothly: the
+   deliberate lag is off and the layers that cost frames when stacked are
+   simplified (fixed-color glows on the sphere and globe instead of color
+   filters redrawn every frame, and the small-sphere ring drawn normally
+   instead of blended). Measured at a steady 60 fps at 2560x1440 Retina on
+   the M4. Applied with --dmt-2013-nolag, on top of synth-dragon.css and synth-dragon-singularity.css
+   (singularity max is the same idea without the globe and stairs). Go back with any other mode (`apply` alone is
+   the plain theme), from a terminal if VS Code is hard to use.
+
+   The centerpiece is original: a spinning Earth inside a huge rainbow sphere cut
+   into cells, the sphere's shell shattering into a ring of smaller rainbow
+   spheres (the same shape again in miniature), a stone staircase spiralling down
+   from the globe round the whole scene and turning slowly, a girl with an
+   umbrella climbing it, and stars drifting past. All of it is drawn once over
+   the whole editor area (one scene across every split).
+
+   ---- LOAD DIALS ------------------------------------------------------------
+   Edit the four values in the block just below, then run apply again and restart
+   VS Code. The defaults are as heavy as it gets while still looking smooth on an
+   M4 iMac. Turn them up to push the GPU and CPU as hard as you like: past a point
+   it starts to stutter, and the Mac slows itself down before it gets too hot (it
+   throttles; CSS cannot damage it).
+   - --smax-glow: glow radius round the sphere, recomputed every frame. 16px
+     default; 60px and up is heavy.
+   - --smax-blur: not used in this mode (it belonged to the color cycle).
+   - --smax-haze: blurs the whole editor area, code included, every frame. 0px
+     default (off). Even 1px makes code soft; 6px+ is unreadable and brutal on the
+     GPU. For load testing, not for working.
+   - --smax-repaint: "running" makes the code's glow pulse, which redraws every
+     visible line of text on the CPU every frame. "paused" holds the glow still
+     (it stays, it just stops redrawing).
+   Lengths need "px" (60px, not 60) and the switches must be exactly running or
+   paused: anything else is ignored silently, and a length without a unit can
+   take a whole effect (the sphere's colors, the color warp) down with it.
+
+   OVERLOAD (off in this mode; set both to turn the lag back on):
+   - --smax-overload: "running" makes the small spheres churn through the
+     shattered ring and a huge soft shadow swell round the big sphere. Neither
+     can run on the GPU's fast path: the browser repaints both, the size of the editor area, on the CPU every
+     frame, so frames visibly drop and the whole mode stutters. VS Code itself gets sluggish too (typing lags while
+     it is on). "paused" switches it off and the mode runs smooth again.
+   - --smax-smear: how far the shadow spreads. The bigger, the slower every
+     frame paints. Measured at 2560x1440 Retina on the M4 for this mode:
+     overload paused 60 fps, 800px about 14 fps (very choppy). 0px here; it
+     only matters if you switch overload back on. Only does anything while --smax-overload is
+     running.
+   If VS Code gets too slow to use, run `apply` with any other mode from a
+   terminal and restart it. */
+.monaco-workbench {
+  --smax-glow: 16px;
+  --smax-blur: 0px;
+  --smax-haze: 0px;
+  --smax-repaint: paused;
+  --smax-overload: paused;
+  --smax-smear: 0px;
+}
+
+/* Everything else kept from singularity: nothing strobes (measured at most 3
+   flashes per second at the busiest spot), text never moves, everything added is
+   click-through, and "reduce motion" stops all of it. */
+
+/* ---- The prism sphere (once, over the whole editor area) ------------------ */
+
+/* VS Code uses no ::before/::after on the editor area's grid. Pop-ups are drawn
+   position: fixed, so overflow: clip here never cuts them off. */
+.monaco-workbench .part.editor > .content .grid-view-container {
+  position: relative;
+  overflow: clip;
+}
+
+.monaco-workbench .part.editor > .content .grid-view-container::before,
+.monaco-workbench .part.editor > .content .grid-view-container::after,
+.monaco-workbench .part.editor > .content .grid-view-container > .monaco-grid-view::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  border-radius: 50%;
+  translate: -50% -50%; /* the property, not transform: see below */
+  z-index: 4;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+
+/* The sphere: a rainbow cut into cells by 24 meridians and rings every 40px, seen
+   from above its pole, lit white-hot at the middle and darkening to the rim. The
+   cells come from three masks that all have to agree (the cell pattern twice and
+   the round outline). One turn per 60 s: 0.4 cell edges per second pass any
+   point. It breathes 0.9x to 1.08x over 6 s and it keeps a fixed magenta glow (no color cycle, for no lag). */
+.monaco-workbench .part.editor > .content .grid-view-container::before {
+  width: 80vmin;
+  height: 80vmin;
+  opacity: 0.75;
+  background:
+    radial-gradient(circle closest-side, #ffffff70 0, #ffffff20 18%, transparent 40%),
+    radial-gradient(circle closest-side, transparent 0 55%, #00000000 55%, #10002080 100%),
+    conic-gradient(from 0deg, #ff2a2a, #ff9a00, #ffe600, #39ff14, #00e0ff, #2a6aff, #8a2aff, #ff2ad4, #ff2a2a);
+  -webkit-mask-image:
+    repeating-conic-gradient(from 0deg, #000 0 14deg, transparent 14deg 15deg),
+    repeating-radial-gradient(circle, #000 0 36px, transparent 36px 40px),
+    radial-gradient(circle closest-side, #000 97%, transparent 100%);
+  -webkit-mask-composite: source-in, source-in;
+  mask-image:
+    repeating-conic-gradient(from 0deg, #000 0 14deg, transparent 14deg 15deg),
+    repeating-radial-gradient(circle, #000 0 36px, transparent 36px 40px),
+    radial-gradient(circle closest-side, #000 97%, transparent 100%);
+  mask-composite: intersect;
+  animation:
+    smax-gate 60s linear infinite,
+    smax-breathe 6s ease-in-out infinite alternate,
+    smax-smear 3s ease-in-out infinite alternate;
+  animation-play-state: running, running, var(--smax-overload);
+  /* No lag: a fixed glow instead of the color cycle redrawn every frame. */
+  filter: saturate(1.6) drop-shadow(0 0 var(--smax-glow) #ff00d4);
+}
+
+/* Overload: a huge soft rainbow shadow swelling round the sphere. A box-shadow
+   is painted, not composited, and its cost grows with the blur, so animating
+   it at --smax-smear repaints a vast blurred area on the CPU every frame. */
+@keyframes smax-smear {
+  from { box-shadow: 0 0 calc(var(--smax-smear) * 0.5) calc(var(--smax-smear) * 0.1) #ff00d460; }
+  to   { box-shadow: 0 0 var(--smax-smear) calc(var(--smax-smear) * 0.3) #00f0ff60; }
+}
+
+/* Centered with the individual `translate` property, which applies after
+   `rotate` and `scale`, so both spin and breathe round the middle. (With
+   `transform: translate(...)` they would act on the box before it was moved,
+   and the sphere would orbit off round the screen.) */
+@keyframes smax-gate {
+  from { rotate: 0deg; }
+  to   { rotate: 360deg; }
+}
+
+@keyframes smax-gate-back {
+  from { rotate: 0deg; }
+  to   { rotate: -360deg; }
+}
+
+@keyframes smax-breathe {
+  from { scale: 0.9; }
+  to   { scale: 1.08; }
+}
+
+/* The shattering shell (on VS Code's grid element, the grid container's only
+   child, which has no ::before/::after of its own): past the sphere's rim it breaks into a ring of small
+   rainbow spheres, each a copy of the big one in miniature (the fractal), packed
+   in a 96px grid. The ring turns the other way once per 90 s and swells out and
+   back as the sphere breathes in, as if bursting apart and pulling together. */
+.monaco-workbench .part.editor > .content .grid-view-container > .monaco-grid-view::before {
+  z-index: 5;
+  width: 150vmax;
+  height: 150vmax;
+  opacity: 0.6;
+  background:
+    radial-gradient(circle 14px at 48px 48px, #ffffffc0 0, transparent 100%) 0 0 / 96px 96px,
+    conic-gradient(from 0deg at 48px 48px, #ff2a2a, #ffe600, #39ff14, #00e0ff, #8a2aff, #ff2ad4, #ff2a2a) 0 0 / 96px 96px;
+  -webkit-mask-image:
+    radial-gradient(circle closest-side, transparent 0 41vmin, #000 47vmin, #000 58vmin, transparent 75vmax),
+    radial-gradient(circle 34px at 48px 48px, #000 0 92%, transparent 100%);
+  -webkit-mask-size: 100% 100%, 96px 96px;
+  -webkit-mask-repeat: no-repeat, repeat;
+  -webkit-mask-composite: source-in;
+  mask-image:
+    radial-gradient(circle closest-side, transparent 0 41vmin, #000 47vmin, #000 58vmin, transparent 75vmax),
+    radial-gradient(circle 34px at 48px 48px, #000 0 92%, transparent 100%);
+  mask-size: 100% 100%, 96px 96px;
+  mask-repeat: no-repeat, repeat;
+  mask-composite: intersect; /* small spheres, kept only inside the ring */
+  mix-blend-mode: normal; /* no lag: blending this huge layer every frame is the main cost */
+  animation:
+    smax-gate-back 90s linear infinite,
+    smax-burst 6s ease-in-out infinite alternate-reverse,
+    smax-churn 8s linear infinite;
+  animation-play-state: running, running, var(--smax-overload);
+}
+
+/* Overload: the small spheres slide one tile through their mask every 8 s.
+   Moving a background (not the element) cannot be handed to the GPU, so the
+   whole 150vmax layer is repainted on the CPU every frame. */
+@keyframes smax-churn {
+  from { background-position: 0 0, 0 0; }
+  to   { background-position: 96px 96px, 96px 96px; }
+}
+
+@keyframes smax-burst {
+  from { scale: 0.95; }
+  to   { scale: 1.12; }
+}
+
+/* ---- The spinning Earth and the spiral staircase (once, over the whole area) */
+
+/* The globe: an ocean-blue sphere with continents and clouds scrolling across it
+   (the land goes round once per 20 s, clouds a little faster), shaded dark at
+   the rim and lit from the upper left, with a steady blue atmosphere, in the
+   middle of the rainbow sphere. It is the one thing the color warp leaves alone. Its
+   surface is a moving background, which is repainted every frame (a 240px
+   disc, cheap next to the overload layers). Shown at 180px across. */
+.monaco-workbench .part.editor > .content .grid-view-container > .monaco-grid-view::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  pointer-events: none;
+  width: 240px;
+  height: 240px;
+  scale: 0.75; /* drawn at 240px, shown at 180px */
+  border-radius: 50%;
+  mix-blend-mode: normal;
+  opacity: 0.9;
+  z-index: 22; /* above the color warp (21), so it always looks like Earth */
+  background:
+    radial-gradient(circle at 34% 30%, #ffffff70 0, #ffffff10 22%, transparent 40%),
+    radial-gradient(circle at 42% 40%, transparent 0 50%, #00142a70 78%, #000814e8 100%),
+    radial-gradient(ellipse 40px 8px at 42px 108px, #ffffffb0 0 60%, transparent 100%),
+    radial-gradient(ellipse 49px 8px at 94px 49px, #ffffffb0 0 60%, transparent 100%),
+    radial-gradient(ellipse 44px 10px at 144px 143px, #ffffffb0 0 60%, transparent 100%),
+    radial-gradient(ellipse 38px 7px at 260px 86px, #ffffffb0 0 60%, transparent 100%),
+    radial-gradient(ellipse 43px 11px at 227px 76px, #ffffffb0 0 60%, transparent 100%),
+    radial-gradient(ellipse 41px 6px at 254px 113px, #ffffffb0 0 60%, transparent 100%),
+    radial-gradient(ellipse 48px 8px at 67px 117px, #ffffffb0 0 60%, transparent 100%),
+    radial-gradient(ellipse 38px 9px at 184px 159px, #ffffffb0 0 60%, transparent 100%),
+    radial-gradient(ellipse 44px 7px at 72px 93px, #ffffffb0 0 60%, transparent 100%),
+    radial-gradient(ellipse 30px 14px at 59px 67px, #3a9a3a 0 85%, transparent 100%),
+    radial-gradient(ellipse 27px 14px at 62px 64px, #6a9a3a 0 85%, transparent 100%),
+    radial-gradient(ellipse 28px 14px at 65px 71px, #3a9a3a 0 85%, transparent 100%),
+    radial-gradient(ellipse 28px 14px at 97px 85px, #6a9a3a 0 85%, transparent 100%),
+    radial-gradient(ellipse 28px 15px at 43px 70px, #6a9a3a 0 85%, transparent 100%),
+    radial-gradient(ellipse 24px 24px at 49px 66px, #4aa83a 0 85%, transparent 100%),
+    radial-gradient(ellipse 13px 14px at 66px 142px, #b89048 0 85%, transparent 100%),
+    radial-gradient(ellipse 13px 22px at 64px 130px, #6a9a3a 0 85%, transparent 100%),
+    radial-gradient(ellipse 21px 18px at 90px 139px, #4aa83a 0 85%, transparent 100%),
+    radial-gradient(ellipse 13px 21px at 91px 144px, #c8a860 0 85%, transparent 100%),
+    radial-gradient(ellipse 30px 19px at 230px 84px, #3a9a3a 0 85%, transparent 100%),
+    radial-gradient(ellipse 36px 14px at 204px 87px, #6a9a3a 0 85%, transparent 100%),
+    radial-gradient(ellipse 22px 19px at 225px 109px, #2e8a40 0 85%, transparent 100%),
+    radial-gradient(ellipse 31px 22px at 219px 84px, #3a9a3a 0 85%, transparent 100%),
+    radial-gradient(ellipse 30px 20px at 253px 108px, #3a9a3a 0 85%, transparent 100%),
+    radial-gradient(ellipse 32px 20px at 246px 82px, #6a9a3a 0 85%, transparent 100%),
+    radial-gradient(ellipse 34px 12px at 215px 85px, #6a9a3a 0 85%, transparent 100%),
+    radial-gradient(ellipse 14px 13px at 255px 152px, #2e8a40 0 85%, transparent 100%),
+    radial-gradient(ellipse 13px 20px at 248px 145px, #3a9a3a 0 85%, transparent 100%),
+    radial-gradient(ellipse 12px 12px at 249px 148px, #6a9a3a 0 85%, transparent 100%),
+    radial-gradient(ellipse 14px 15px at 272px 146px, #6a9a3a 0 85%, transparent 100%),
+    radial-gradient(ellipse 16px 12px at 390px 111px, #4aa83a 0 85%, transparent 100%),
+    radial-gradient(ellipse 16px 12px at 349px 129px, #4aa83a 0 85%, transparent 100%),
+    radial-gradient(ellipse 21px 19px at 366px 117px, #3a9a3a 0 85%, transparent 100%),
+    radial-gradient(ellipse 26px 16px at 368px 130px, #6a9a3a 0 85%, transparent 100%),
+    radial-gradient(ellipse 20px 13px at 366px 117px, #4aa83a 0 85%, transparent 100%),
+    radial-gradient(ellipse 8px 8px at 320px 56px, #3a9a3a 0 85%, transparent 100%),
+    radial-gradient(ellipse 11px 12px at 320px 61px, #3a9a3a 0 85%, transparent 100%),
+    radial-gradient(ellipse 10px 10px at 320px 56px, #2e8a40 0 85%, transparent 100%),
+    radial-gradient(ellipse 120px 14px at 50% 6px, #f4fbff 0 80%, transparent 100%),
+    radial-gradient(ellipse 120px 14px at 50% calc(100% - 6px), #f4fbff 0 80%, transparent 100%),
+    radial-gradient(circle at 40% 40%, #3aa0ff, #0e4aa8 60%, #062058);
+  background-size:
+    100% 100%, 100% 100%,
+    300px 220px, 300px 220px, 300px 220px, 300px 220px, 300px 220px, 300px 220px, 300px 220px, 300px 220px, 300px 220px,
+    440px 220px, 440px 220px, 440px 220px, 440px 220px, 440px 220px, 440px 220px, 440px 220px, 440px 220px, 440px 220px, 440px 220px, 440px 220px, 440px 220px, 440px 220px, 440px 220px, 440px 220px, 440px 220px, 440px 220px, 440px 220px, 440px 220px, 440px 220px, 440px 220px, 440px 220px, 440px 220px, 440px 220px, 440px 220px, 440px 220px, 440px 220px, 440px 220px, 440px 220px,
+    100% 100%, 100% 100%, 100% 100%;
+  background-repeat: no-repeat, no-repeat,
+    repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x,
+    no-repeat, no-repeat, no-repeat;
+  background-position:
+    0 0, 0 0,
+    0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px,
+    0 0, 0 0, 0 0;
+  animation:
+    smax-spin 20s linear infinite;
+  filter: drop-shadow(0 0 16px #6ac8ff) drop-shadow(0 0 3px #e8f8ff); /* fixed: no lag */
+}
+
+@keyframes smax-spin {
+  from { background-position:
+    0 0, 0 0,
+    0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px,
+    0 0, 0 0, 0 0; }
+  to   { background-position:
+    0 0, 0 0,
+    -600px 10px, -600px 10px, -600px 10px, -600px 10px, -600px 10px, -600px 10px, -600px 10px, -600px 10px, -600px 10px,
+    -440px 10px, -440px 10px, -440px 10px, -440px 10px, -440px 10px, -440px 10px, -440px 10px, -440px 10px, -440px 10px, -440px 10px, -440px 10px, -440px 10px, -440px 10px, -440px 10px, -440px 10px, -440px 10px, -440px 10px, -440px 10px, -440px 10px, -440px 10px, -440px 10px, -440px 10px, -440px 10px, -440px 10px, -440px 10px, -440px 10px, -440px 10px, -440px 10px, -440px 10px,
+    0 0, 0 0, 0 0; }
+}
+
+/* The staircase (replaces the wormhole): it leaves the bottom of the globe and
+   spirals one and a half turns round the whole scene, out past the edges of the
+   editor, widening as it comes toward you. Each step is a pale lavender stone
+   tread with a dark violet riser below it, 6 degrees apart, so the outer steps
+   are big and the inner ones small. The whole staircase turns clockwise once
+   every 120 s (a GPU rotation, cheap); the girl below climbs it as it turns. */
+
+@keyframes smax-stairs-turn {
+  from { rotate: 0deg; }
+  to   { rotate: 360deg; }
+}
+.monaco-workbench .part.editor > .content .grid-view-container::after {
+  width: max(125vmax, 1900px); /* the spiral reaches 910px from the middle */
+  height: max(125vmax, 1900px);
+  z-index: 6;
+  opacity: 0.6;
+  mix-blend-mode: normal;
+  border-radius: 0;
+  background:
+    repeating-conic-gradient(from 0deg at 50% 50%,
+      #f6f0ff 0deg, #ddd0f4 3.6deg, #b8a4dc 4.5deg, #4a2a7a 4.6deg, #2a1450 5.8deg, #f6f0ff 6deg);
+  clip-path: polygon(calc(50% + 0.0px) calc(50% + 98.0px), calc(50% + -6.4px) calc(50% + 101.9px), calc(50% + -13.3px) calc(50% + 105.5px), calc(50% + -20.7px) calc(50% + 108.5px), calc(50% + -28.5px) calc(50% + 111.0px), calc(50% + -36.7px) calc(50% + 112.9px), calc(50% + -45.2px) calc(50% + 114.3px), calc(50% + -54.1px) calc(50% + 114.9px), calc(50% + -63.2px) calc(50% + 114.9px), calc(50% + -72.5px) calc(50% + 114.3px), calc(50% + -82.0px) calc(50% + 112.8px), calc(50% + -91.5px) calc(50% + 110.7px), calc(50% + -101.2px) calc(50% + 107.7px), calc(50% + -110.7px) calc(50% + 104.0px), calc(50% + -120.2px) calc(50% + 99.5px), calc(50% + -129.6px) calc(50% + 94.2px), calc(50% + -138.8px) calc(50% + 88.1px), calc(50% + -147.7px) calc(50% + 81.2px), calc(50% + -156.2px) calc(50% + 73.5px), calc(50% + -164.4px) calc(50% + 65.1px), calc(50% + -172.1px) calc(50% + 55.9px), calc(50% + -179.3px) calc(50% + 46.0px), calc(50% + -185.9px) calc(50% + 35.5px), calc(50% + -191.9px) calc(50% + 24.2px), calc(50% + -197.1px) calc(50% + 12.4px), calc(50% + -201.7px) calc(50% + 0.0px), calc(50% + -205.4px) calc(50% + -12.9px), calc(50% + -208.3px) calc(50% + -26.3px), calc(50% + -210.3px) calc(50% + -40.1px), calc(50% + -211.4px) calc(50% + -54.3px), calc(50% + -211.5px) calc(50% + -68.7px), calc(50% + -210.6px) calc(50% + -83.4px), calc(50% + -208.7px) calc(50% + -98.2px), calc(50% + -205.8px) calc(50% + -113.1px), calc(50% + -201.8px) calc(50% + -128.1px), calc(50% + -196.7px) calc(50% + -142.9px), calc(50% + -190.5px) calc(50% + -157.6px), calc(50% + -183.3px) calc(50% + -172.1px), calc(50% + -175.0px) calc(50% + -186.3px), calc(50% + -165.6px) calc(50% + -200.1px), calc(50% + -155.1px) calc(50% + -213.5px), calc(50% + -143.6px) calc(50% + -226.3px), calc(50% + -131.1px) calc(50% + -238.5px), calc(50% + -117.6px) calc(50% + -250.0px), calc(50% + -103.2px) calc(50% + -260.8px), calc(50% + -87.9px) calc(50% + -270.7px), calc(50% + -71.8px) calc(50% + -279.7px), calc(50% + -54.9px) calc(50% + -287.7px), calc(50% + -37.2px) calc(50% + -294.7px), calc(50% + -18.9px) calc(50% + -300.6px), calc(50% + -0.0px) calc(50% + -305.3px), calc(50% + 19.4px) calc(50% + -308.9px), calc(50% + 39.3px) calc(50% + -311.2px), calc(50% + 59.5px) calc(50% + -312.2px), calc(50% + 80.1px) calc(50% + -311.8px), calc(50% + 100.8px) calc(50% + -310.1px), calc(50% + 121.6px) calc(50% + -307.0px), calc(50% + 142.4px) calc(50% + -302.6px), calc(50% + 163.1px) calc(50% + -296.6px), calc(50% + 183.6px) calc(50% + -289.3px), calc(50% + 203.9px) calc(50% + -280.6px), calc(50% + 223.7px) calc(50% + -270.4px), calc(50% + 243.1px) calc(50% + -258.9px), calc(50% + 261.9px) calc(50% + -245.9px), calc(50% + 280.0px) calc(50% + -231.6px), calc(50% + 297.4px) calc(50% + -216.0px), calc(50% + 313.8px) calc(50% + -199.2px), calc(50% + 329.4px) calc(50% + -181.1px), calc(50% + 343.8px) calc(50% + -161.8px), calc(50% + 357.2px) calc(50% + -141.4px), calc(50% + 369.3px) calc(50% + -120.0px), calc(50% + 380.1px) calc(50% + -97.6px), calc(50% + 389.6px) calc(50% + -74.3px), calc(50% + 397.6px) calc(50% + -50.2px), calc(50% + 404.1px) calc(50% + -25.4px), calc(50% + 409.0px) calc(50% + -0.0px), calc(50% + 412.3px) calc(50% + 25.9px), calc(50% + 414.0px) calc(50% + 52.3px), calc(50% + 414.0px) calc(50% + 79.0px), calc(50% + 412.2px) calc(50% + 105.8px), calc(50% + 408.7px) calc(50% + 132.8px), calc(50% + 403.4px) calc(50% + 159.7px), calc(50% + 396.4px) calc(50% + 186.5px), calc(50% + 387.5px) calc(50% + 213.0px), calc(50% + 376.9px) calc(50% + 239.2px), calc(50% + 364.5px) calc(50% + 264.8px), calc(50% + 350.3px) calc(50% + 289.8px), calc(50% + 334.4px) calc(50% + 314.1px), calc(50% + 316.9px) calc(50% + 337.5px), calc(50% + 297.7px) calc(50% + 359.9px), calc(50% + 277.0px) calc(50% + 381.2px), calc(50% + 254.7px) calc(50% + 401.4px), calc(50% + 231.0px) calc(50% + 420.2px), calc(50% + 205.9px) calc(50% + 437.6px), calc(50% + 179.6px) calc(50% + 453.6px), calc(50% + 152.0px) calc(50% + 467.9px), calc(50% + 123.4px) calc(50% + 480.5px), calc(50% + 93.7px) calc(50% + 491.4px), calc(50% + 63.2px) calc(50% + 500.4px), calc(50% + 31.9px) calc(50% + 507.5px), calc(50% + 0.0px) calc(50% + 512.7px), calc(50% + -32.5px) calc(50% + 515.8px), calc(50% + -65.3px) calc(50% + 516.9px), calc(50% + -98.4px) calc(50% + 515.8px), calc(50% + -131.6px) calc(50% + 512.6px), calc(50% + -164.8px) calc(50% + 507.3px), calc(50% + -197.9px) calc(50% + 499.8px), calc(50% + -230.7px) calc(50% + 490.2px), calc(50% + -263.0px) calc(50% + 478.3px), calc(50% + -294.7px) calc(50% + 464.4px), calc(50% + -325.7px) calc(50% + 448.3px), calc(50% + -355.9px) calc(50% + 430.2px), calc(50% + -385.0px) calc(50% + 410.0px), calc(50% + -413.0px) calc(50% + 387.9px), calc(50% + -439.8px) calc(50% + 363.8px), calc(50% + -465.1px) calc(50% + 337.9px), calc(50% + -488.9px) calc(50% + 310.3px), calc(50% + -511.1px) calc(50% + 281.0px), calc(50% + -531.4px) calc(50% + 250.1px), calc(50% + -549.9px) calc(50% + 217.7px), calc(50% + -566.5px) calc(50% + 184.1px), calc(50% + -580.9px) calc(50% + 149.2px), calc(50% + -593.2px) calc(50% + 113.2px), calc(50% + -603.3px) calc(50% + 76.2px), calc(50% + -611.0px) calc(50% + 38.4px), calc(50% + -616.4px) calc(50% + 0.0px), calc(50% + -619.3px) calc(50% + -39.0px), calc(50% + -619.7px) calc(50% + -78.3px), calc(50% + -617.7px) calc(50% + -117.8px), calc(50% + -613.1px) calc(50% + -157.4px), calc(50% + -605.9px) calc(50% + -196.9px), calc(50% + -596.2px) calc(50% + -236.1px), calc(50% + -584.0px) calc(50% + -274.8px), calc(50% + -569.2px) calc(50% + -312.9px), calc(50% + -551.9px) calc(50% + -350.3px), calc(50% + -532.2px) calc(50% + -386.7px), calc(50% + -510.1px) calc(50% + -422.0px), calc(50% + -485.6px) calc(50% + -456.0px), calc(50% + -458.8px) calc(50% + -488.6px), calc(50% + -429.9px) calc(50% + -519.6px), calc(50% + -398.9px) calc(50% + -549.0px), calc(50% + -365.8px) calc(50% + -576.4px), calc(50% + -330.9px) calc(50% + -601.9px), calc(50% + -294.2px) calc(50% + -625.2px), calc(50% + -255.9px) calc(50% + -646.3px), calc(50% + -216.1px) calc(50% + -665.1px), calc(50% + -174.9px) calc(50% + -681.3px), calc(50% + -132.6px) calc(50% + -695.1px), calc(50% + -89.2px) calc(50% + -706.1px), calc(50% + -45.0px) calc(50% + -714.5px), calc(50% + -0.0px) calc(50% + -720.0px), calc(50% + -0.0px) calc(50% + -910.0px), calc(50% + -56.8px) calc(50% + -903.0px), calc(50% + -112.7px) calc(50% + -892.5px), calc(50% + -167.6px) calc(50% + -878.5px), calc(50% + -221.1px) calc(50% + -861.2px), calc(50% + -273.1px) calc(50% + -840.6px), calc(50% + -323.5px) calc(50% + -817.0px), calc(50% + -371.9px) calc(50% + -790.3px), calc(50% + -418.3px) calc(50% + -760.8px), calc(50% + -462.4px) calc(50% + -728.6px), calc(50% + -504.2px) calc(50% + -693.9px), calc(50% + -543.4px) calc(50% + -656.9px), calc(50% + -580.0px) calc(50% + -617.7px), calc(50% + -613.9px) calc(50% + -576.4px), calc(50% + -644.8px) calc(50% + -533.4px), calc(50% + -672.8px) calc(50% + -488.8px), calc(50% + -697.8px) calc(50% + -442.8px), calc(50% + -719.6px) calc(50% + -395.6px), calc(50% + -738.3px) calc(50% + -347.4px), calc(50% + -753.8px) calc(50% + -298.4px), calc(50% + -766.1px) calc(50% + -248.9px), calc(50% + -775.1px) calc(50% + -199.0px), calc(50% + -781.0px) calc(50% + -149.0px), calc(50% + -783.6px) calc(50% + -99.0px), calc(50% + -783.0px) calc(50% + -49.3px), calc(50% + -779.4px) calc(50% + 0.0px), calc(50% + -772.6px) calc(50% + 48.6px), calc(50% + -762.8px) calc(50% + 96.4px), calc(50% + -750.2px) calc(50% + 143.1px), calc(50% + -734.6px) calc(50% + 188.6px), calc(50% + -716.4px) calc(50% + 232.8px), calc(50% + -695.5px) calc(50% + 275.4px), calc(50% + -672.1px) calc(50% + 316.3px), calc(50% + -646.3px) calc(50% + 355.3px), calc(50% + -618.3px) calc(50% + 392.4px), calc(50% + -588.2px) calc(50% + 427.4px), calc(50% + -556.2px) calc(50% + 460.1px), calc(50% + -522.4px) calc(50% + 490.6px), calc(50% + -487.0px) calc(50% + 518.6px), calc(50% + -450.1px) calc(50% + 544.1px), calc(50% + -412.0px) calc(50% + 567.1px), calc(50% + -372.8px) calc(50% + 587.4px), calc(50% + -332.7px) calc(50% + 605.1px), calc(50% + -291.8px) calc(50% + 620.1px), calc(50% + -250.3px) calc(50% + 632.3px), calc(50% + -208.5px) calc(50% + 641.8px), calc(50% + -166.5px) calc(50% + 648.6px), calc(50% + -124.5px) calc(50% + 652.6px), calc(50% + -82.6px) calc(50% + 653.9px), calc(50% + -41.1px) calc(50% + 652.6px), calc(50% + 0.0px) calc(50% + 648.7px), calc(50% + 40.4px) calc(50% + 642.2px), calc(50% + 80.0px) calc(50% + 633.2px), calc(50% + 118.6px) calc(50% + 621.8px), calc(50% + 156.1px) calc(50% + 608.1px), calc(50% + 192.4px) calc(50% + 592.1px), calc(50% + 227.3px) calc(50% + 574.0px), calc(50% + 260.6px) calc(50% + 553.8px), calc(50% + 292.4px) calc(50% + 531.8px), calc(50% + 322.4px) calc(50% + 508.0px), calc(50% + 350.6px) calc(50% + 482.5px), calc(50% + 376.8px) calc(50% + 455.5px), calc(50% + 401.1px) calc(50% + 427.2px), calc(50% + 423.3px) calc(50% + 397.5px), calc(50% + 443.4px) calc(50% + 366.8px), calc(50% + 461.4px) calc(50% + 335.2px), calc(50% + 477.1px) calc(50% + 302.8px), calc(50% + 490.6px) calc(50% + 269.7px), calc(50% + 501.8px) calc(50% + 236.1px), calc(50% + 510.8px) calc(50% + 202.2px), calc(50% + 517.5px) calc(50% + 168.2px), calc(50% + 522.0px) calc(50% + 134.0px), calc(50% + 524.2px) calc(50% + 100.0px), calc(50% + 524.3px) calc(50% + 66.2px), calc(50% + 522.2px) calc(50% + 32.9px), calc(50% + 518.0px) calc(50% + -0.0px), calc(50% + 511.8px) calc(50% + -32.2px), calc(50% + 503.6px) calc(50% + -63.6px), calc(50% + 493.4px) calc(50% + -94.1px), calc(50% + 481.5px) calc(50% + -123.6px), calc(50% + 467.8px) calc(50% + -152.0px), calc(50% + 452.5px) calc(50% + -179.2px), calc(50% + 435.6px) calc(50% + -205.0px), calc(50% + 417.3px) calc(50% + -229.4px), calc(50% + 397.7px) calc(50% + -252.4px), calc(50% + 376.8px) calc(50% + -273.8px), calc(50% + 354.8px) calc(50% + -293.5px), calc(50% + 331.9px) calc(50% + -311.7px), calc(50% + 308.1px) calc(50% + -328.1px), calc(50% + 283.6px) calc(50% + -342.8px), calc(50% + 258.4px) calc(50% + -355.7px), calc(50% + 232.8px) calc(50% + -366.8px), calc(50% + 206.7px) calc(50% + -376.1px), calc(50% + 180.5px) calc(50% + -383.6px), calc(50% + 154.1px) calc(50% + -389.3px), calc(50% + 127.8px) calc(50% + -393.2px), calc(50% + 101.5px) calc(50% + -395.4px), calc(50% + 75.5px) calc(50% + -395.9px), calc(50% + 49.9px) calc(50% + -394.7px), calc(50% + 24.6px) calc(50% + -391.8px), calc(50% + -0.0px) calc(50% + -387.3px), calc(50% + -24.0px) calc(50% + -381.4px), calc(50% + -47.2px) calc(50% + -373.9px), calc(50% + -69.6px) calc(50% + -365.1px), calc(50% + -91.1px) calc(50% + -354.9px), calc(50% + -111.6px) calc(50% + -343.5px), calc(50% + -131.0px) calc(50% + -331.0px), calc(50% + -149.3px) calc(50% + -317.4px), calc(50% + -166.5px) calc(50% + -302.8px), calc(50% + -182.3px) calc(50% + -287.3px), calc(50% + -197.0px) calc(50% + -271.1px), calc(50% + -210.3px) calc(50% + -254.2px), calc(50% + -222.2px) calc(50% + -236.6px), calc(50% + -232.8px) calc(50% + -218.6px), calc(50% + -242.1px) calc(50% + -200.3px), calc(50% + -249.9px) calc(50% + -181.6px), calc(50% + -256.4px) calc(50% + -162.7px), calc(50% + -261.6px) calc(50% + -143.8px), calc(50% + -265.4px) calc(50% + -124.9px), calc(50% + -267.8px) calc(50% + -106.0px), calc(50% + -269.0px) calc(50% + -87.4px), calc(50% + -268.9px) calc(50% + -69.0px), calc(50% + -267.5px) calc(50% + -51.0px), calc(50% + -265.0px) calc(50% + -33.5px), calc(50% + -261.4px) calc(50% + -16.4px), calc(50% + -256.7px) calc(50% + 0.0px), calc(50% + -250.9px) calc(50% + 15.8px), calc(50% + -244.3px) calc(50% + 30.9px), calc(50% + -236.7px) calc(50% + 45.2px), calc(50% + -228.4px) calc(50% + 58.6px), calc(50% + -219.3px) calc(50% + 71.2px), calc(50% + -209.5px) calc(50% + 82.9px), calc(50% + -199.1px) calc(50% + 93.7px), calc(50% + -188.3px) calc(50% + 103.5px), calc(50% + -177.0px) calc(50% + 112.3px), calc(50% + -165.4px) calc(50% + 120.1px), calc(50% + -153.5px) calc(50% + 127.0px), calc(50% + -141.4px) calc(50% + 132.8px), calc(50% + -129.2px) calc(50% + 137.6px), calc(50% + -117.0px) calc(50% + 141.4px), calc(50% + -104.8px) calc(50% + 144.2px), calc(50% + -92.7px) calc(50% + 146.1px), calc(50% + -80.8px) calc(50% + 147.1px), calc(50% + -69.2px) calc(50% + 147.1px), calc(50% + -57.9px) calc(50% + 146.3px), calc(50% + -47.0px) calc(50% + 144.7px), calc(50% + -36.5px) calc(50% + 142.3px), calc(50% + -26.5px) calc(50% + 139.2px), calc(50% + -17.1px) calc(50% + 135.4px), calc(50% + -8.2px) calc(50% + 131.0px), calc(50% + 0.0px) calc(50% + 126.0px));
+  animation: smax-stairs-turn 120s linear infinite;
+}
+
+/* ---- The girl with the umbrella (once, over the whole area) -------------- */
+
+/* A watercolor silhouette: ink pooling darker at the edges of each shape, soft
+   bleeding edges, and pale rose and blue washes behind her, all drawn in
+   gradients. She walks up the middle of the staircase from far out toward the
+   globe at a steady pace (60 s a climb), growing smaller as she climbs, then
+   fades into the portal and starts again from below. The stairs turn under
+   her, so her route is worked out ahead of time: each keyframe is where she is
+   on the stairs, turned by however far the stairs have turned by then (two
+   climbs per turn of the stairs, so it all repeats every 120 s). She stays
+   upright. Drawn on VS Code's top grid node
+   (no ::before/::after of its own), above everything, so the color warp
+   never tints her.
+   Positions are measured from the middle of the editor area, the same middle
+   as the stairs. */
+.monaco-workbench .part.editor > .content .grid-view-container > .monaco-grid-view > .monaco-grid-branch-node::before {
+  content: '';
+  position: absolute;
+  top: calc(50% - 170px); /* her feet at the middle of the editor area */
+  left: calc(50% - 50px);
+  width: 100px;
+  height: 170px;
+  z-index: 23; /* above the color warp (21) and the globe (22), so she stays ink */
+  pointer-events: none;
+  transform-origin: 50px 170px; /* scale about her feet */
+  opacity: 0; /* the animation fades her in; with motion off she is hidden */
+  background:
+    linear-gradient(#2b2140, #2b2140) 49px 1px / 2px 7px no-repeat,
+    radial-gradient(ellipse 46px 28px at 50% 100%, #3a2c58c8 0 55%, #1e1530e8 88%, transparent 100%) 4px 6px / 92px 28px no-repeat,
+    radial-gradient(ellipse 8px 5px at 50% 0, #2b2140d8 0 80%, transparent 100%) 4.0px 33px / 15.3px 6px no-repeat,
+    radial-gradient(ellipse 8px 5px at 50% 0, #2b2140d8 0 80%, transparent 100%) 19.3px 33px / 15.3px 6px no-repeat,
+    radial-gradient(ellipse 8px 5px at 50% 0, #2b2140d8 0 80%, transparent 100%) 34.6px 33px / 15.3px 6px no-repeat,
+    radial-gradient(ellipse 8px 5px at 50% 0, #2b2140d8 0 80%, transparent 100%) 49.9px 33px / 15.3px 6px no-repeat,
+    radial-gradient(ellipse 8px 5px at 50% 0, #2b2140d8 0 80%, transparent 100%) 65.2px 33px / 15.3px 6px no-repeat,
+    radial-gradient(ellipse 8px 5px at 50% 0, #2b2140d8 0 80%, transparent 100%) 80.5px 33px / 15.3px 6px no-repeat,
+    linear-gradient(#2b2140d0, #2b2140d0) 49px 34px / 2px 42px no-repeat,
+    radial-gradient(ellipse 4px 3px at 51px 75px, #2b2140e8 0 78%, #2b214090 90%, transparent 100%),
+    radial-gradient(circle 9px at 50px 54px, #2b2140e8 0 78%, #2b214090 90%, transparent 100%),
+    radial-gradient(ellipse 4px 7px at 58px 58px, #2b2140c0 0 78%, #2b214090 90%, transparent 100%),
+    linear-gradient(115deg, transparent 46%, #2b2140d8 47% 56%, transparent 57%) 49px 62px / 10px 14px no-repeat,
+    linear-gradient(to bottom right, transparent 50%, #2b2140e0 50%) 31px 64px / 10px 52px no-repeat,
+    linear-gradient(to bottom left, transparent 50%, #2b2140e0 50%) 59px 64px / 10px 52px no-repeat,
+    linear-gradient(to bottom, #3a2c58e0, #2b2140f0) 40px 64px / 20px 52px no-repeat,
+    linear-gradient(#2b2140e0, #2b2140e0) 44px 116px / 3px 46px no-repeat,
+    linear-gradient(#2b2140e0, #2b2140e0) 53px 116px / 3px 46px no-repeat,
+    radial-gradient(ellipse 5px 3px at 44px 164px, #2b2140e8 0 78%, #2b214090 90%, transparent 100%),
+    radial-gradient(ellipse 5px 3px at 57px 164px, #2b2140e8 0 78%, #2b214090 90%, transparent 100%),
+    radial-gradient(ellipse 50px 70px at 42px 104px, #f0a8b848 0, #f0a8b820 60%, transparent 100%),
+    radial-gradient(ellipse 44px 34px at 62px 30px, #9ec4f040 0, #9ec4f018 60%, transparent 100%),
+    radial-gradient(ellipse 36px 26px at 30px 150px, #f4d0a030 0, transparent 100%);
+  filter: blur(0.5px) drop-shadow(0 0 6px #f0d8ff80);
+  animation:
+    smax-climb 120s linear infinite,
+    smax-step 0.55s ease-in-out infinite alternate;
+}
+
+@keyframes smax-climb {
+  0.000% { transform: translate(156.4px, 537.3px) scale(1.700); opacity: 0.00; }
+  0.417% { transform: translate(158.6px, 534.2px) scale(1.692); opacity: 0.39; }
+  0.833% { transform: translate(160.8px, 531.0px) scale(1.684); opacity: 0.76; }
+  1.250% { transform: translate(163.1px, 527.8px) scale(1.676); opacity: 0.92; }
+  1.667% { transform: translate(165.5px, 524.6px) scale(1.668); opacity: 0.92; }
+  2.083% { transform: translate(167.8px, 521.3px) scale(1.660); opacity: 0.92; }
+  2.500% { transform: translate(170.2px, 518.0px) scale(1.652); opacity: 0.92; }
+  2.917% { transform: translate(172.7px, 514.7px) scale(1.644); opacity: 0.92; }
+  3.333% { transform: translate(175.2px, 511.3px) scale(1.635); opacity: 0.92; }
+  3.750% { transform: translate(177.7px, 507.8px) scale(1.627); opacity: 0.92; }
+  4.167% { transform: translate(180.2px, 504.3px) scale(1.619); opacity: 0.92; }
+  4.583% { transform: translate(182.8px, 500.8px) scale(1.611); opacity: 0.92; }
+  5.000% { transform: translate(185.4px, 497.2px) scale(1.602); opacity: 0.92; }
+  5.417% { transform: translate(188.0px, 493.5px) scale(1.594); opacity: 0.92; }
+  5.833% { transform: translate(190.7px, 489.9px) scale(1.585); opacity: 0.92; }
+  6.250% { transform: translate(193.4px, 486.1px) scale(1.577); opacity: 0.92; }
+  6.667% { transform: translate(196.1px, 482.3px) scale(1.568); opacity: 0.92; }
+  7.083% { transform: translate(198.8px, 478.4px) scale(1.560); opacity: 0.92; }
+  7.500% { transform: translate(201.6px, 474.5px) scale(1.551); opacity: 0.92; }
+  7.917% { transform: translate(204.4px, 470.5px) scale(1.543); opacity: 0.92; }
+  8.333% { transform: translate(207.2px, 466.5px) scale(1.534); opacity: 0.92; }
+  8.750% { transform: translate(210.0px, 462.4px) scale(1.525); opacity: 0.92; }
+  9.167% { transform: translate(212.9px, 458.2px) scale(1.516); opacity: 0.92; }
+  9.583% { transform: translate(215.8px, 454.0px) scale(1.508); opacity: 0.92; }
+  10.000% { transform: translate(218.6px, 449.7px) scale(1.499); opacity: 0.92; }
+  10.417% { transform: translate(221.6px, 445.4px) scale(1.490); opacity: 0.92; }
+  10.833% { transform: translate(224.5px, 440.9px) scale(1.481); opacity: 0.92; }
+  11.250% { transform: translate(227.4px, 436.4px) scale(1.472); opacity: 0.92; }
+  11.667% { transform: translate(230.3px, 431.9px) scale(1.463); opacity: 0.92; }
+  12.083% { transform: translate(233.3px, 427.2px) scale(1.454); opacity: 0.92; }
+  12.500% { transform: translate(236.2px, 422.5px) scale(1.445); opacity: 0.92; }
+  12.917% { transform: translate(239.2px, 417.7px) scale(1.436); opacity: 0.92; }
+  13.333% { transform: translate(242.2px, 412.8px) scale(1.426); opacity: 0.92; }
+  13.750% { transform: translate(245.1px, 407.9px) scale(1.417); opacity: 0.92; }
+  14.167% { transform: translate(248.1px, 402.9px) scale(1.408); opacity: 0.92; }
+  14.583% { transform: translate(251.0px, 397.7px) scale(1.398); opacity: 0.92; }
+  15.000% { transform: translate(254.0px, 392.5px) scale(1.389); opacity: 0.92; }
+  15.417% { transform: translate(256.9px, 387.3px) scale(1.379); opacity: 0.92; }
+  15.833% { transform: translate(259.9px, 381.9px) scale(1.370); opacity: 0.92; }
+  16.250% { transform: translate(262.8px, 376.4px) scale(1.360); opacity: 0.92; }
+  16.667% { transform: translate(265.7px, 370.9px) scale(1.350); opacity: 0.92; }
+  17.083% { transform: translate(268.5px, 365.2px) scale(1.341); opacity: 0.92; }
+  17.500% { transform: translate(271.4px, 359.5px) scale(1.331); opacity: 0.92; }
+  17.917% { transform: translate(274.2px, 353.7px) scale(1.321); opacity: 0.92; }
+  18.333% { transform: translate(277.0px, 347.7px) scale(1.311); opacity: 0.92; }
+  18.750% { transform: translate(279.8px, 341.7px) scale(1.301); opacity: 0.92; }
+  19.167% { transform: translate(282.5px, 335.6px) scale(1.291); opacity: 0.92; }
+  19.583% { transform: translate(285.2px, 329.4px) scale(1.281); opacity: 0.92; }
+  20.000% { transform: translate(287.8px, 323.0px) scale(1.271); opacity: 0.92; }
+  20.417% { transform: translate(290.4px, 316.6px) scale(1.261); opacity: 0.92; }
+  20.833% { transform: translate(293.0px, 310.1px) scale(1.250); opacity: 0.92; }
+  21.250% { transform: translate(295.4px, 303.4px) scale(1.240); opacity: 0.92; }
+  21.667% { transform: translate(297.9px, 296.7px) scale(1.229); opacity: 0.92; }
+  22.083% { transform: translate(300.2px, 289.8px) scale(1.219); opacity: 0.92; }
+  22.500% { transform: translate(302.5px, 282.9px) scale(1.208); opacity: 0.92; }
+  22.917% { transform: translate(304.7px, 275.8px) scale(1.198); opacity: 0.92; }
+  23.333% { transform: translate(306.8px, 268.6px) scale(1.187); opacity: 0.92; }
+  23.750% { transform: translate(308.9px, 261.3px) scale(1.176); opacity: 0.92; }
+  24.167% { transform: translate(310.8px, 253.9px) scale(1.165); opacity: 0.92; }
+  24.583% { transform: translate(312.7px, 246.4px) scale(1.154); opacity: 0.92; }
+  25.000% { transform: translate(314.4px, 238.8px) scale(1.143); opacity: 0.92; }
+  25.417% { transform: translate(316.0px, 231.0px) scale(1.132); opacity: 0.92; }
+  25.833% { transform: translate(317.5px, 223.2px) scale(1.120); opacity: 0.92; }
+  26.250% { transform: translate(318.9px, 215.2px) scale(1.109); opacity: 0.92; }
+  26.667% { transform: translate(320.2px, 207.2px) scale(1.097); opacity: 0.92; }
+  27.083% { transform: translate(321.3px, 199.0px) scale(1.086); opacity: 0.92; }
+  27.500% { transform: translate(322.3px, 190.7px) scale(1.074); opacity: 0.92; }
+  27.917% { transform: translate(323.1px, 182.3px) scale(1.062); opacity: 0.92; }
+  28.333% { transform: translate(323.8px, 173.8px) scale(1.050); opacity: 0.92; }
+  28.750% { transform: translate(324.3px, 165.2px) scale(1.038); opacity: 0.92; }
+  29.167% { transform: translate(324.6px, 156.5px) scale(1.026); opacity: 0.92; }
+  29.583% { transform: translate(324.7px, 147.7px) scale(1.014); opacity: 0.92; }
+  30.000% { transform: translate(324.6px, 138.8px) scale(1.002); opacity: 0.92; }
+  30.417% { transform: translate(324.3px, 129.8px) scale(0.989); opacity: 0.92; }
+  30.833% { transform: translate(323.9px, 120.7px) scale(0.977); opacity: 0.92; }
+  31.250% { transform: translate(323.1px, 111.6px) scale(0.964); opacity: 0.92; }
+  31.667% { transform: translate(322.2px, 102.3px) scale(0.951); opacity: 0.92; }
+  32.083% { transform: translate(321.0px, 93.0px) scale(0.938); opacity: 0.92; }
+  32.500% { transform: translate(319.5px, 83.6px) scale(0.925); opacity: 0.92; }
+  32.917% { transform: translate(317.8px, 74.2px) scale(0.911); opacity: 0.92; }
+  33.333% { transform: translate(315.8px, 64.7px) scale(0.898); opacity: 0.92; }
+  33.750% { transform: translate(313.5px, 55.2px) scale(0.884); opacity: 0.92; }
+  34.167% { transform: translate(310.9px, 45.6px) scale(0.870); opacity: 0.92; }
+  34.583% { transform: translate(308.0px, 36.0px) scale(0.856); opacity: 0.92; }
+  35.000% { transform: translate(304.8px, 26.4px) scale(0.842); opacity: 0.92; }
+  35.417% { transform: translate(301.2px, 16.9px) scale(0.828); opacity: 0.92; }
+  35.833% { transform: translate(297.3px, 7.3px) scale(0.813); opacity: 0.92; }
+  36.250% { transform: translate(293.0px, -2.3px) scale(0.799); opacity: 0.92; }
+  36.667% { transform: translate(288.4px, -11.8px) scale(0.784); opacity: 0.92; }
+  37.083% { transform: translate(283.3px, -21.2px) scale(0.769); opacity: 0.92; }
+  37.500% { transform: translate(277.9px, -30.6px) scale(0.753); opacity: 0.92; }
+  37.917% { transform: translate(272.1px, -39.8px) scale(0.738); opacity: 0.92; }
+  38.333% { transform: translate(265.8px, -48.9px) scale(0.722); opacity: 0.92; }
+  38.750% { transform: translate(259.1px, -57.9px) scale(0.706); opacity: 0.92; }
+  39.167% { transform: translate(252.0px, -66.7px) scale(0.689); opacity: 0.92; }
+  39.583% { transform: translate(244.4px, -75.2px) scale(0.672); opacity: 0.92; }
+  40.000% { transform: translate(236.4px, -83.6px) scale(0.655); opacity: 0.92; }
+  40.417% { transform: translate(227.8px, -91.6px) scale(0.638); opacity: 0.92; }
+  40.833% { transform: translate(218.9px, -99.3px) scale(0.621); opacity: 0.92; }
+  41.250% { transform: translate(209.4px, -106.7px) scale(0.603); opacity: 0.92; }
+  41.667% { transform: translate(199.5px, -113.7px) scale(0.584); opacity: 0.92; }
+  42.083% { transform: translate(189.1px, -120.2px) scale(0.565); opacity: 0.92; }
+  42.500% { transform: translate(178.2px, -126.2px) scale(0.546); opacity: 0.92; }
+  42.917% { transform: translate(166.8px, -131.7px) scale(0.526); opacity: 0.92; }
+  43.333% { transform: translate(155.1px, -136.5px) scale(0.506); opacity: 0.92; }
+  43.750% { transform: translate(142.8px, -140.6px) scale(0.486); opacity: 0.92; }
+  44.167% { transform: translate(130.2px, -144.0px) scale(0.464); opacity: 0.92; }
+  44.583% { transform: translate(117.2px, -146.6px) scale(0.442); opacity: 0.92; }
+  45.000% { transform: translate(103.9px, -148.3px) scale(0.420); opacity: 0.92; }
+  45.417% { transform: translate(90.3px, -148.9px) scale(0.397); opacity: 0.92; }
+  45.833% { transform: translate(76.5px, -148.5px) scale(0.373); opacity: 0.92; }
+  46.250% { transform: translate(62.6px, -146.8px) scale(0.348); opacity: 0.92; }
+  46.667% { transform: translate(48.7px, -143.9px) scale(0.322); opacity: 0.92; }
+  47.083% { transform: translate(38.4px, -140.4px) scale(0.293); opacity: 0.86; }
+  47.500% { transform: translate(42.0px, -139.4px) scale(0.260); opacity: 0.62; }
+  47.917% { transform: translate(45.7px, -138.2px) scale(0.227); opacity: 0.36; }
+  48.333% { transform: translate(49.3px, -137.0px) scale(0.193); opacity: 0.10; }
+  48.750% { transform: translate(52.8px, -135.6px) scale(0.180); opacity: 0.00; }
+  49.167% { transform: translate(56.4px, -134.2px) scale(0.180); opacity: 0.00; }
+  49.583% { transform: translate(59.9px, -132.7px) scale(0.180); opacity: 0.00; }
+  49.983% { transform: translate(63.2px, -131.1px) scale(0.180); opacity: 0.00; }
+  50.000% { transform: translate(-156.4px, -537.3px) scale(1.700); opacity: 0.00; }
+  50.417% { transform: translate(-158.6px, -534.2px) scale(1.692); opacity: 0.39; }
+  50.833% { transform: translate(-160.8px, -531.0px) scale(1.684); opacity: 0.76; }
+  51.250% { transform: translate(-163.1px, -527.8px) scale(1.676); opacity: 0.92; }
+  51.667% { transform: translate(-165.5px, -524.6px) scale(1.668); opacity: 0.92; }
+  52.083% { transform: translate(-167.8px, -521.3px) scale(1.660); opacity: 0.92; }
+  52.500% { transform: translate(-170.2px, -518.0px) scale(1.652); opacity: 0.92; }
+  52.917% { transform: translate(-172.7px, -514.7px) scale(1.644); opacity: 0.92; }
+  53.333% { transform: translate(-175.2px, -511.3px) scale(1.635); opacity: 0.92; }
+  53.750% { transform: translate(-177.7px, -507.8px) scale(1.627); opacity: 0.92; }
+  54.167% { transform: translate(-180.2px, -504.3px) scale(1.619); opacity: 0.92; }
+  54.583% { transform: translate(-182.8px, -500.8px) scale(1.611); opacity: 0.92; }
+  55.000% { transform: translate(-185.4px, -497.2px) scale(1.602); opacity: 0.92; }
+  55.417% { transform: translate(-188.0px, -493.5px) scale(1.594); opacity: 0.92; }
+  55.833% { transform: translate(-190.7px, -489.9px) scale(1.585); opacity: 0.92; }
+  56.250% { transform: translate(-193.4px, -486.1px) scale(1.577); opacity: 0.92; }
+  56.667% { transform: translate(-196.1px, -482.3px) scale(1.568); opacity: 0.92; }
+  57.083% { transform: translate(-198.8px, -478.4px) scale(1.560); opacity: 0.92; }
+  57.500% { transform: translate(-201.6px, -474.5px) scale(1.551); opacity: 0.92; }
+  57.917% { transform: translate(-204.4px, -470.5px) scale(1.543); opacity: 0.92; }
+  58.333% { transform: translate(-207.2px, -466.5px) scale(1.534); opacity: 0.92; }
+  58.750% { transform: translate(-210.0px, -462.4px) scale(1.525); opacity: 0.92; }
+  59.167% { transform: translate(-212.9px, -458.2px) scale(1.516); opacity: 0.92; }
+  59.583% { transform: translate(-215.8px, -454.0px) scale(1.508); opacity: 0.92; }
+  60.000% { transform: translate(-218.6px, -449.7px) scale(1.499); opacity: 0.92; }
+  60.417% { transform: translate(-221.6px, -445.4px) scale(1.490); opacity: 0.92; }
+  60.833% { transform: translate(-224.5px, -440.9px) scale(1.481); opacity: 0.92; }
+  61.250% { transform: translate(-227.4px, -436.4px) scale(1.472); opacity: 0.92; }
+  61.667% { transform: translate(-230.3px, -431.9px) scale(1.463); opacity: 0.92; }
+  62.083% { transform: translate(-233.3px, -427.2px) scale(1.454); opacity: 0.92; }
+  62.500% { transform: translate(-236.2px, -422.5px) scale(1.445); opacity: 0.92; }
+  62.917% { transform: translate(-239.2px, -417.7px) scale(1.436); opacity: 0.92; }
+  63.333% { transform: translate(-242.2px, -412.8px) scale(1.426); opacity: 0.92; }
+  63.750% { transform: translate(-245.1px, -407.9px) scale(1.417); opacity: 0.92; }
+  64.167% { transform: translate(-248.1px, -402.9px) scale(1.408); opacity: 0.92; }
+  64.583% { transform: translate(-251.0px, -397.7px) scale(1.398); opacity: 0.92; }
+  65.000% { transform: translate(-254.0px, -392.5px) scale(1.389); opacity: 0.92; }
+  65.417% { transform: translate(-256.9px, -387.3px) scale(1.379); opacity: 0.92; }
+  65.833% { transform: translate(-259.9px, -381.9px) scale(1.370); opacity: 0.92; }
+  66.250% { transform: translate(-262.8px, -376.4px) scale(1.360); opacity: 0.92; }
+  66.667% { transform: translate(-265.7px, -370.9px) scale(1.350); opacity: 0.92; }
+  67.083% { transform: translate(-268.5px, -365.2px) scale(1.341); opacity: 0.92; }
+  67.500% { transform: translate(-271.4px, -359.5px) scale(1.331); opacity: 0.92; }
+  67.917% { transform: translate(-274.2px, -353.7px) scale(1.321); opacity: 0.92; }
+  68.333% { transform: translate(-277.0px, -347.7px) scale(1.311); opacity: 0.92; }
+  68.750% { transform: translate(-279.8px, -341.7px) scale(1.301); opacity: 0.92; }
+  69.167% { transform: translate(-282.5px, -335.6px) scale(1.291); opacity: 0.92; }
+  69.583% { transform: translate(-285.2px, -329.4px) scale(1.281); opacity: 0.92; }
+  70.000% { transform: translate(-287.8px, -323.0px) scale(1.271); opacity: 0.92; }
+  70.417% { transform: translate(-290.4px, -316.6px) scale(1.261); opacity: 0.92; }
+  70.833% { transform: translate(-293.0px, -310.1px) scale(1.250); opacity: 0.92; }
+  71.250% { transform: translate(-295.4px, -303.4px) scale(1.240); opacity: 0.92; }
+  71.667% { transform: translate(-297.9px, -296.7px) scale(1.229); opacity: 0.92; }
+  72.083% { transform: translate(-300.2px, -289.8px) scale(1.219); opacity: 0.92; }
+  72.500% { transform: translate(-302.5px, -282.9px) scale(1.208); opacity: 0.92; }
+  72.917% { transform: translate(-304.7px, -275.8px) scale(1.198); opacity: 0.92; }
+  73.333% { transform: translate(-306.8px, -268.6px) scale(1.187); opacity: 0.92; }
+  73.750% { transform: translate(-308.9px, -261.3px) scale(1.176); opacity: 0.92; }
+  74.167% { transform: translate(-310.8px, -253.9px) scale(1.165); opacity: 0.92; }
+  74.583% { transform: translate(-312.7px, -246.4px) scale(1.154); opacity: 0.92; }
+  75.000% { transform: translate(-314.4px, -238.8px) scale(1.143); opacity: 0.92; }
+  75.417% { transform: translate(-316.0px, -231.0px) scale(1.132); opacity: 0.92; }
+  75.833% { transform: translate(-317.5px, -223.2px) scale(1.120); opacity: 0.92; }
+  76.250% { transform: translate(-318.9px, -215.2px) scale(1.109); opacity: 0.92; }
+  76.667% { transform: translate(-320.2px, -207.2px) scale(1.097); opacity: 0.92; }
+  77.083% { transform: translate(-321.3px, -199.0px) scale(1.086); opacity: 0.92; }
+  77.500% { transform: translate(-322.3px, -190.7px) scale(1.074); opacity: 0.92; }
+  77.917% { transform: translate(-323.1px, -182.3px) scale(1.062); opacity: 0.92; }
+  78.333% { transform: translate(-323.8px, -173.8px) scale(1.050); opacity: 0.92; }
+  78.750% { transform: translate(-324.3px, -165.2px) scale(1.038); opacity: 0.92; }
+  79.167% { transform: translate(-324.6px, -156.5px) scale(1.026); opacity: 0.92; }
+  79.583% { transform: translate(-324.7px, -147.7px) scale(1.014); opacity: 0.92; }
+  80.000% { transform: translate(-324.6px, -138.8px) scale(1.002); opacity: 0.92; }
+  80.417% { transform: translate(-324.3px, -129.8px) scale(0.989); opacity: 0.92; }
+  80.833% { transform: translate(-323.9px, -120.7px) scale(0.977); opacity: 0.92; }
+  81.250% { transform: translate(-323.1px, -111.6px) scale(0.964); opacity: 0.92; }
+  81.667% { transform: translate(-322.2px, -102.3px) scale(0.951); opacity: 0.92; }
+  82.083% { transform: translate(-321.0px, -93.0px) scale(0.938); opacity: 0.92; }
+  82.500% { transform: translate(-319.5px, -83.6px) scale(0.925); opacity: 0.92; }
+  82.917% { transform: translate(-317.8px, -74.2px) scale(0.911); opacity: 0.92; }
+  83.333% { transform: translate(-315.8px, -64.7px) scale(0.898); opacity: 0.92; }
+  83.750% { transform: translate(-313.5px, -55.2px) scale(0.884); opacity: 0.92; }
+  84.167% { transform: translate(-310.9px, -45.6px) scale(0.870); opacity: 0.92; }
+  84.583% { transform: translate(-308.0px, -36.0px) scale(0.856); opacity: 0.92; }
+  85.000% { transform: translate(-304.8px, -26.4px) scale(0.842); opacity: 0.92; }
+  85.417% { transform: translate(-301.2px, -16.9px) scale(0.828); opacity: 0.92; }
+  85.833% { transform: translate(-297.3px, -7.3px) scale(0.813); opacity: 0.92; }
+  86.250% { transform: translate(-293.0px, 2.3px) scale(0.799); opacity: 0.92; }
+  86.667% { transform: translate(-288.4px, 11.8px) scale(0.784); opacity: 0.92; }
+  87.083% { transform: translate(-283.3px, 21.2px) scale(0.769); opacity: 0.92; }
+  87.500% { transform: translate(-277.9px, 30.6px) scale(0.753); opacity: 0.92; }
+  87.917% { transform: translate(-272.1px, 39.8px) scale(0.738); opacity: 0.92; }
+  88.333% { transform: translate(-265.8px, 48.9px) scale(0.722); opacity: 0.92; }
+  88.750% { transform: translate(-259.1px, 57.9px) scale(0.706); opacity: 0.92; }
+  89.167% { transform: translate(-252.0px, 66.7px) scale(0.689); opacity: 0.92; }
+  89.583% { transform: translate(-244.4px, 75.2px) scale(0.672); opacity: 0.92; }
+  90.000% { transform: translate(-236.4px, 83.6px) scale(0.655); opacity: 0.92; }
+  90.417% { transform: translate(-227.8px, 91.6px) scale(0.638); opacity: 0.92; }
+  90.833% { transform: translate(-218.9px, 99.3px) scale(0.621); opacity: 0.92; }
+  91.250% { transform: translate(-209.4px, 106.7px) scale(0.603); opacity: 0.92; }
+  91.667% { transform: translate(-199.5px, 113.7px) scale(0.584); opacity: 0.92; }
+  92.083% { transform: translate(-189.1px, 120.2px) scale(0.565); opacity: 0.92; }
+  92.500% { transform: translate(-178.2px, 126.2px) scale(0.546); opacity: 0.92; }
+  92.917% { transform: translate(-166.8px, 131.7px) scale(0.526); opacity: 0.92; }
+  93.333% { transform: translate(-155.1px, 136.5px) scale(0.506); opacity: 0.92; }
+  93.750% { transform: translate(-142.8px, 140.6px) scale(0.486); opacity: 0.92; }
+  94.167% { transform: translate(-130.2px, 144.0px) scale(0.464); opacity: 0.92; }
+  94.583% { transform: translate(-117.2px, 146.6px) scale(0.442); opacity: 0.92; }
+  95.000% { transform: translate(-103.9px, 148.3px) scale(0.420); opacity: 0.92; }
+  95.417% { transform: translate(-90.3px, 148.9px) scale(0.397); opacity: 0.92; }
+  95.833% { transform: translate(-76.5px, 148.5px) scale(0.373); opacity: 0.92; }
+  96.250% { transform: translate(-62.6px, 146.8px) scale(0.348); opacity: 0.92; }
+  96.667% { transform: translate(-48.7px, 143.9px) scale(0.322); opacity: 0.92; }
+  97.083% { transform: translate(-38.4px, 140.4px) scale(0.293); opacity: 0.86; }
+  97.500% { transform: translate(-42.0px, 139.4px) scale(0.260); opacity: 0.62; }
+  97.917% { transform: translate(-45.7px, 138.2px) scale(0.227); opacity: 0.36; }
+  98.333% { transform: translate(-49.3px, 137.0px) scale(0.193); opacity: 0.10; }
+  98.750% { transform: translate(-52.8px, 135.6px) scale(0.180); opacity: 0.00; }
+  99.167% { transform: translate(-56.4px, 134.2px) scale(0.180); opacity: 0.00; }
+  99.583% { transform: translate(-59.9px, 132.7px) scale(0.180); opacity: 0.00; }
+  99.983% { transform: translate(-63.2px, 131.1px) scale(0.180); opacity: 0.00; }
+  100.000% { transform: translate(156.4px, 537.3px) scale(1.700); opacity: 0.00; }
+}
+
+/* A small bob with each step. */
+@keyframes smax-step {
+  from { translate: 0 0; }
+  to   { translate: 0 -3px; }
+}
+
+/* Deep space: the digital rain becomes a field of stars of three sizes, drifting
+   slowly down past everything (one 240px tile per 24 s). */
+.monaco-workbench .part.editor > .content::before {
+  top: -240px;
+  height: calc(100% + 240px);
+  opacity: 0.9;
+  background-image:
+    radial-gradient(circle 1.5px at 20px 30px, #ffffff 0 60%, transparent 100%),
+    radial-gradient(circle 1px at 150px 60px, #cfe8ff 0 60%, transparent 100%),
+    radial-gradient(circle 2px at 90px 140px, #fff0c0 0 60%, transparent 100%),
+    radial-gradient(circle 1px at 200px 190px, #ffffff 0 60%, transparent 100%),
+    radial-gradient(circle 1.5px at 60px 210px, #e8d8ff 0 60%, transparent 100%),
+    radial-gradient(circle 1px at 220px 110px, #ffffff 0 60%, transparent 100%),
+    radial-gradient(circle 1px at 120px 20px, #cfe8ff 0 60%, transparent 100%);
+  background-size: 240px 240px;
+  -webkit-mask-image: none; /* singularity's rain mask would hide most stars */
+  mask-image: none;
+  animation: smax-stars 24s linear infinite;
+}
+
+@keyframes smax-stars {
+  from { transform: translateY(0); }
+  to   { transform: translateY(240px); }
+}
+
+/* Singularity's black hole and wormhole, one per editor group, make way for the
+   globe and stairs. Side effect of drawing those over the whole area: the globe,
+   the stairs and the girl also sit over pop-ups inside the editor
+   (suggestions, hovers, parameter hints, the find widget, peek views) that
+   open behind them, and the globe over code in the middle of the editor.
+   Workbench menus, quick open and notifications stay on top. Those live outside the groups because each group is its own
+   layer stack (the base file clips it), and nothing inside one could rise above
+   the sphere or the color warp. */
+.editor-group-container > .editor-container::before,
+.editor-group-container > .editor-container::after {
+  content: none;
+}
+
+/* ---- Everything else, turned up -------------------------------------------- */
+
+/* Disco beams sweep half again as fast. */
+.editor-group-container > .editor-container > .editor-instance::before {
+  animation: sing-turn 8s linear infinite;
+}
+
+/* The color warp goes round the wheel twice as fast, saturates harder, and
+   carries the haze dial. */
+.monaco-workbench .part.editor > .content::after {
+  -webkit-backdrop-filter: blur(var(--smax-haze)) saturate(1.6);
+  backdrop-filter: blur(var(--smax-haze)) saturate(1.6);
+  animation: smax-warp 6s linear infinite;
+}
+
+@keyframes smax-warp {
+  from {
+    -webkit-backdrop-filter: blur(var(--smax-haze)) hue-rotate(0deg) saturate(1.6);
+    backdrop-filter: blur(var(--smax-haze)) hue-rotate(0deg) saturate(1.6);
+  }
+  to {
+    -webkit-backdrop-filter: blur(var(--smax-haze)) hue-rotate(360deg) saturate(1.6);
+    backdrop-filter: blur(var(--smax-haze)) hue-rotate(360deg) saturate(1.6);
+  }
+}
+
+/* Code: syntax colors round the wheel every 1.5 s, and (the repaint dial) a glow
+   that swells over 1 s and shrinks over the next, redrawing all visible text
+   each frame.
+   The text itself never moves. */
+.part.editor .monaco-editor .view-lines {
+  animation:
+    sing-hue 1.5s linear infinite,
+    smax-text 1s ease-in-out infinite alternate;
+  animation-play-state: running, var(--smax-repaint);
+}
+
+@keyframes smax-text {
+  from { text-shadow: -1.5px 0 #ff00d4a0, 1.5px 0 #00f0ffa0, 0 0 4px #ffffff40; }
+  to   { text-shadow: -2px 0 #ff00d4c0, 2px 0 #00f0ffc0, 0 0 16px #ffffff70; }
+}
+
+.part.editor .monaco-editor .margin-view-overlays {
+  animation: sing-hue 1.5s linear infinite reverse;
+}
+
+/* The status bar runs twice as fast and the rest of the window cycles color
+   twice as fast. Tabs and line numbers stay at singularity's pace: they sit
+   where the most layers overlap, and faster flickers. */
+.tabs-container > .tab,
+.tabs-container > .tab.active {
+  animation: sing-tab 1s linear infinite;
+}
+
+.monaco-workbench .part.statusbar {
+  animation: sing-bar 1s linear infinite;
+}
+
+.monaco-workbench .part.activitybar,
+.monaco-workbench .part.titlebar,
+.monaco-workbench .part.sidebar .monaco-list-rows,
+.monaco-workbench .part.auxiliarybar .monaco-list-rows,
+.monaco-workbench .part.panel .xterm-screen {
+  animation: sing-hue 1.5s linear infinite;
+}
+
+/* ---- Reduce motion ----------------------------------------------------------
+   Repeated here because this file re-sets animations the singularity file
+   stops, and the later rule would win. */
+
+@media (prefers-reduced-motion: reduce) {
+  .monaco-workbench .part.editor > .content .grid-view-container::before,
+  .monaco-workbench .part.editor > .content .grid-view-container::after,
+  .monaco-workbench .part.editor > .content .grid-view-container > .monaco-grid-view::before,
+  .monaco-workbench .part.editor > .content .grid-view-container > .monaco-grid-view::after,
+  .monaco-workbench .part.editor > .content .grid-view-container > .monaco-grid-view > .monaco-grid-branch-node::before {
+    animation: none;
+  }
+}
+
+.monaco-workbench.monaco-reduce-motion .part.editor > .content .grid-view-container::before,
+.monaco-workbench.monaco-reduce-motion .part.editor > .content .grid-view-container::after,
+.monaco-workbench.monaco-reduce-motion .part.editor > .content .grid-view-container > .monaco-grid-view::before,
+.monaco-workbench.monaco-reduce-motion .part.editor > .content .grid-view-container > .monaco-grid-view::after,
+.monaco-workbench.monaco-reduce-motion .part.editor > .content .grid-view-container > .monaco-grid-view > .monaco-grid-branch-node::before {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .editor-group-container::before,
+  .editor-group-container::after,
+  .editor-group-container > .editor-container::before,
+  .editor-group-container > .editor-container::after,
+  .editor-group-container > .editor-container > .editor-instance::before,
+  .editor-group-container > .editor-container > .editor-instance::after,
+  .part.editor .editor-instance > .monaco-editor::before,
+  .part.editor .editor-instance > .monaco-editor::after,
+  .part.editor .editor-instance > .monaco-editor > .overflow-guard::before,
+  .part.editor .editor-instance > .monaco-editor > .overflow-guard::after,
+  .monaco-workbench .part.editor > .content::before,
+  .monaco-workbench .part.editor > .content::after,
+  .part.editor .monaco-editor .view-lines,
+  .part.editor .monaco-editor .margin-view-overlays,
+  .monaco-editor .cursor,
+  .monaco-editor .monaco-hover,
+  .monaco-editor .monaco-hover::after,
+  .tabs-container > .tab,
+  .tabs-container > .tab.active,
+  .monaco-workbench .part.statusbar,
+  .monaco-workbench .part.activitybar,
+  .monaco-workbench .part.titlebar,
+  .monaco-workbench .part.sidebar .monaco-list-rows,
+  .monaco-workbench .part.auxiliarybar .monaco-list-rows,
+  .monaco-workbench .part.panel .xterm-screen {
+    animation: none;
+  }
+}
+
+/* VS Code's own "Reduce motion" setting (workbench.reduceMotion) too. */
+.monaco-workbench.monaco-reduce-motion .editor-group-container::before,
+.monaco-workbench.monaco-reduce-motion .editor-group-container::after,
+.monaco-workbench.monaco-reduce-motion .editor-group-container > .editor-container::before,
+.monaco-workbench.monaco-reduce-motion .editor-group-container > .editor-container::after,
+.monaco-workbench.monaco-reduce-motion .editor-group-container > .editor-container > .editor-instance::before,
+.monaco-workbench.monaco-reduce-motion .editor-group-container > .editor-container > .editor-instance::after,
+.monaco-workbench.monaco-reduce-motion .part.editor .editor-instance > .monaco-editor::before,
+.monaco-workbench.monaco-reduce-motion .part.editor .editor-instance > .monaco-editor::after,
+.monaco-workbench.monaco-reduce-motion .part.editor .editor-instance > .monaco-editor > .overflow-guard::before,
+.monaco-workbench.monaco-reduce-motion .part.editor .editor-instance > .monaco-editor > .overflow-guard::after,
+.monaco-workbench.monaco-reduce-motion .part.editor > .content::before,
+.monaco-workbench.monaco-reduce-motion .part.editor > .content::after,
+.monaco-workbench.monaco-reduce-motion .part.editor .monaco-editor .view-lines,
+.monaco-workbench.monaco-reduce-motion .part.editor .monaco-editor .margin-view-overlays,
+.monaco-workbench.monaco-reduce-motion .monaco-editor .cursor,
+.monaco-workbench.monaco-reduce-motion .monaco-editor .monaco-hover,
+.monaco-workbench.monaco-reduce-motion .monaco-editor .monaco-hover::after,
+.monaco-workbench.monaco-reduce-motion .tabs-container > .tab,
+.monaco-workbench.monaco-reduce-motion .tabs-container > .tab.active,
+.monaco-workbench.monaco-reduce-motion .part.statusbar,
+.monaco-workbench.monaco-reduce-motion .part.activitybar,
+.monaco-workbench.monaco-reduce-motion .part.titlebar,
+.monaco-workbench.monaco-reduce-motion .part.sidebar .monaco-list-rows,
+.monaco-workbench.monaco-reduce-motion .part.auxiliarybar .monaco-list-rows,
+.monaco-workbench.monaco-reduce-motion .part.panel .xterm-screen {
+  animation: none;
+}

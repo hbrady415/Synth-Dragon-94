@@ -1,0 +1,130 @@
+/* MAX CHAOS MODE. Layered on top of synth-dragon.css AND synth-dragon-intense.css
+   only when applied with --chaos. Go back with `apply --intense` or plain `apply`.
+
+   Adds: lava-lamp blobs drifting over each editor, an even faster rainbow grid,
+   slowly cycling syntax colors, and a rainbow stripe on the active tab.
+
+   Safety and smoothness rules, same as intense mode:
+   - Nothing flashes. Large areas only change color slowly (8 s or longer per
+     cycle); nothing changes brightness more than 3 times per second.
+   - Lava lamp and grid animate only transform, opacity and filter, so they do not
+     repaint, but the GPU still blends two editor-sized layers every frame: expect
+     more battery and GPU use. The tab stripe repaints the tab bar each frame.
+   - Everything added is click-through (pointer-events: none).
+   - The OS "Reduce motion" setting turns all of it off. */
+
+/* Grid: faster again (about 2.2 lines per second past any point) and a faster
+   rainbow. Same equal-duration, half-cycle cross-fade as the other modes. */
+.editor-group-container::before,
+.editor-group-container::after {
+  animation:
+    synthgrid-move 0.9s linear infinite,
+    synthgrid-fade 0.9s linear infinite,
+    intense-rainbow 3s linear infinite;
+}
+
+.editor-group-container::before {
+  animation-delay: -0.45s, -0.45s, 0s;
+}
+
+/* Lava lamp: two oversized layers of soft colored blobs over each editor, blended
+   with "screen" so they only add light and code stays readable. The two layers
+   drift on different, non-matching timings, so the pattern rarely repeats. */
+/* The blob layers are oversized so they can drift; overflow: clip keeps them inside
+   the editor without making it scrollable (overflow: hidden would let focus or
+   drag-scrolling shift the editor sideways). Text and diff editors draw hovers and
+   suggestions as position: fixed widgets, which this does not clip. */
+.editor-group-container > .editor-container {
+  position: relative;
+  overflow: clip;
+}
+
+.editor-group-container > .editor-container::before,
+.editor-group-container > .editor-container::after {
+  content: '';
+  position: absolute;
+  top: -40%;
+  left: -40%;
+  width: 180%;
+  height: 180%;
+  z-index: 5;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: 0.32;
+}
+
+.editor-group-container > .editor-container::before {
+  background:
+    radial-gradient(closest-side, #ff2a9d 0%, #ff2a9d00 100%) 18% 22% / 38% 34% no-repeat,
+    radial-gradient(closest-side, #00e0ff 0%, #00e0ff00 100%) 72% 30% / 30% 40% no-repeat,
+    radial-gradient(closest-side, #ffb300 0%, #ffb30000 100%) 40% 78% / 42% 30% no-repeat;
+  animation:
+    chaos-lava-a 17s ease-in-out infinite alternate,
+    chaos-hue 11s linear infinite;
+}
+
+.editor-group-container > .editor-container::after {
+  background:
+    radial-gradient(closest-side, #8a2aff 0%, #8a2aff00 100%) 80% 75% / 36% 38% no-repeat,
+    radial-gradient(closest-side, #2aff8a 0%, #2aff8a00 100%) 25% 60% / 28% 30% no-repeat,
+    radial-gradient(closest-side, #ff3b3b 0%, #ff3b3b00 100%) 60% 15% / 30% 26% no-repeat;
+  animation:
+    chaos-lava-b 23s ease-in-out infinite alternate,
+    chaos-hue 13s linear infinite reverse;
+}
+
+@keyframes chaos-lava-a {
+  0%   { transform: translate(0, 0) rotate(0deg) scale(1); }
+  33%  { transform: translate(9%, -7%) rotate(40deg) scale(1.15); }
+  66%  { transform: translate(-6%, 8%) rotate(-25deg) scale(0.9); }
+  100% { transform: translate(5%, 4%) rotate(70deg) scale(1.1); }
+}
+
+@keyframes chaos-lava-b {
+  0%   { transform: translate(0, 0) rotate(0deg) scale(1.05); }
+  40%  { transform: translate(-8%, 6%) rotate(-50deg) scale(0.9); }
+  70%  { transform: translate(7%, -5%) rotate(20deg) scale(1.2); }
+  100% { transform: translate(-3%, -8%) rotate(-80deg) scale(1); }
+}
+
+@keyframes chaos-hue {
+  from { filter: hue-rotate(0deg) saturate(1.4); }
+  to   { filter: hue-rotate(360deg) saturate(1.4); }
+}
+
+/* Syntax colors drift around the color wheel every 20 s. Text does not move.
+   Main editor area only, so chat, source-control and settings inputs stay normal.
+   Side effect: color-swatch previews and inlay hints shift color too. */
+.part.editor .monaco-editor .view-lines {
+  animation: chaos-hue 20s linear infinite;
+}
+
+/* Rainbow stripe sliding along the bottom of the active tab. VS Code sets the tab's
+   background color inline; this only adds a background image strip on top. */
+.tabs-container > .tab.active {
+  background-image: linear-gradient(
+    to right,
+    #ff2a2a, #ff9a00, #f6ff00, #2aff6a, #00e0ff, #5a5aff, #d42aff,
+    #ff2a2a, #ff9a00, #f6ff00, #2aff6a, #00e0ff, #5a5aff, #d42aff, #ff2a2a
+  );
+  background-size: 200% 3px;
+  background-position: 0 100%;
+  background-repeat: no-repeat;
+  animation: chaos-tab 1.5s linear infinite;
+}
+
+@keyframes chaos-tab {
+  from { background-position: 0 100%; }
+  to   { background-position: 100% 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .editor-group-container::before,
+  .editor-group-container::after,
+  .editor-group-container > .editor-container::before,
+  .editor-group-container > .editor-container::after,
+  .part.editor .monaco-editor .view-lines,
+  .tabs-container > .tab.active {
+    animation: none;
+  }
+}

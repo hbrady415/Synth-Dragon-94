@@ -1,0 +1,174 @@
+/* MAXIMAL MODE (testing only). Layered on top of normal, intense, chaos and
+   meltdown when applied with --maximal. Go back with --meltdown, --chaos,
+   --intense or plain `apply` from a terminal (works even if VS Code is unusable).
+
+   Every dial at the top: tall checkerboard grid, disco spotlights spinning over
+   the code, heavy lava, fast color cycling across the whole window.
+
+   Two limits are not dials and stay on:
+   - Nothing strobes. Where layers overlap their flashes add up, so the budget is
+     shared: grid 1.7 per second + spotlights 1 per second = 2.7, under the 3 per
+     second seizure-safety limit. No brightness boost on moving layers.
+   - Text never moves, and everything added is click-through, so clicks and
+     selections still land where they look like they land.
+   The OS "Reduce motion" setting turns all of it off. */
+
+/* Grid: as tall as the perspective allows (about 300px of visible floor), brightest
+   lines, strongest checkerboard, rainbow every second. Slightly slower than meltdown
+   (1.2 s per cycle, 1.7 lines per second) to leave room in the flash budget for
+   the spotlights. */
+.editor-group-container::before,
+.editor-group-container::after {
+  height: calc(100% + 96px);
+  background-image:
+    linear-gradient(to bottom, #ff2a9dd0 5px, transparent 5px),
+    linear-gradient(to right, #00f0ffb0 4px, transparent 4px),
+    repeating-conic-gradient(#ff2a9d60 0 25%, #00f0ff50 0 50%);
+  background-size: 48px 48px, 48px 48px, 96px 96px;
+  -webkit-mask-image: linear-gradient(to top, #000 0%, #000 60%, transparent 100%);
+  mask-image: linear-gradient(to top, #000 0%, #000 60%, transparent 100%);
+  animation:
+    synthgrid-move 1.2s linear infinite,
+    synthgrid-fade 1.2s linear infinite,
+    maximal-hue 1s linear infinite;
+}
+
+.editor-group-container::before {
+  animation-delay: -0.6s, -0.6s, 0s;
+}
+
+@keyframes maximal-hue {
+  from { filter: hue-rotate(0deg) saturate(2.2); }
+  to   { filter: hue-rotate(360deg) saturate(2.2); }
+}
+
+/* Lava lamp: heavy, fast, saturated. */
+.editor-group-container > .editor-container::before,
+.editor-group-container > .editor-container::after {
+  opacity: 0.55;
+}
+
+.editor-group-container > .editor-container::before {
+  animation:
+    chaos-lava-a 4s ease-in-out infinite alternate,
+    maximal-hue 2s linear infinite;
+}
+
+.editor-group-container > .editor-container::after {
+  animation:
+    chaos-lava-b 5s ease-in-out infinite alternate,
+    maximal-hue 2.5s linear infinite reverse;
+}
+
+/* Disco spotlights: one set of beams spinning over the code from the top edge.
+   Monaco's overflow-guard already clips to the editor and is never scrolled; clip
+   instead of hidden so it can never become scrollable. VS Code itself uses no
+   ::before/::after on it. Sized in vmax so the square always covers the editor
+   whatever its shape. */
+.part.editor .monaco-editor .overflow-guard {
+  overflow: clip;
+}
+
+/* 6 beams, one turn per 6 s: 1 beam per second passes any point. */
+.part.editor .monaco-editor .overflow-guard::before {
+  content: '';
+  position: absolute;
+  top: -150vmax;
+  left: calc(50% - 150vmax);
+  width: 300vmax;
+  height: 300vmax;
+  z-index: 6;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  background: repeating-conic-gradient(
+    from 0deg at 50% 50%,
+    transparent 0deg 22deg, #ff2a9d40 24deg 34deg, transparent 36deg 60deg
+  );
+  animation:
+    maximal-spin 6s linear infinite,
+    maximal-hue 3s linear infinite;
+}
+
+/* Editors nested inside an editor (peek, inline chat, comments) get no second set
+   of beams, which would double the flash rate there. */
+.part.editor .monaco-editor .monaco-editor .overflow-guard::before {
+  content: none;
+}
+
+@keyframes maximal-spin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+/* Syntax colors: full color wheel every 2 s, oversaturated. Line numbers 1.5 s. */
+.part.editor .monaco-editor .view-lines {
+  animation: maximal-hue 2s linear infinite;
+}
+
+.part.editor .monaco-editor .margin-view-overlays .line-numbers {
+  animation: maximal-hue 1.5s linear infinite reverse;
+}
+
+/* Selection: huge glow. */
+.monaco-editor .selected-text {
+  box-shadow: 0 0 70px 16px #ff008da0;
+}
+
+/* Tabs: the whole tab is a sliding translucent rainbow, not just a stripe. */
+.tabs-container > .tab,
+.tabs-container > .tab.active {
+  background-image: linear-gradient(
+    to right,
+    #ff2a2a66, #ff9a0066, #f6ff0066, #2aff6a66, #00e0ff66, #5a5aff66, #d42aff66,
+    #ff2a2a66, #ff9a0066, #f6ff0066, #2aff6a66, #00e0ff66, #5a5aff66, #d42aff66, #ff2a2a66
+  );
+  background-size: 200% 100%;
+  animation: chaos-tab 1s linear infinite;
+}
+
+/* The rest of the window joins in. Filters go only on elements with no pop-ups
+   inside: a filter on a whole side bar or panel would misplace suggestion and hover
+   pop-ups (commit message box, debug console). So: activity bar and title bar
+   whole; in the side bars only the lists (explorer, search results...); in the
+   panel only the terminal's text. */
+.monaco-workbench .part.activitybar,
+.monaco-workbench .part.titlebar,
+.monaco-workbench .part.sidebar .monaco-list-rows,
+.monaco-workbench .part.auxiliarybar .monaco-list-rows,
+.monaco-workbench .part.panel .xterm-screen {
+  animation: maximal-hue 3s linear infinite;
+}
+
+.monaco-workbench .part.statusbar {
+  background-image: linear-gradient(
+    to right,
+    #ff2a2a88, #ff9a0088, #f6ff0088, #2aff6a88, #00e0ff88, #5a5aff88, #d42aff88,
+    #ff2a2a88, #ff9a0088, #f6ff0088, #2aff6a88, #00e0ff88, #5a5aff88, #d42aff88, #ff2a2a88
+  ) !important;
+  background-size: 200% 100% !important;
+  /* Keeps status text readable on the bright stops. */
+  text-shadow: 0 0 3px #000, 0 0 2px #000;
+  animation:
+    maximal-hue 3s linear infinite,
+    chaos-tab 2s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .editor-group-container::before,
+  .editor-group-container::after,
+  .editor-group-container > .editor-container::before,
+  .editor-group-container > .editor-container::after,
+  .part.editor .monaco-editor .overflow-guard::before,
+  .part.editor .monaco-editor .view-lines,
+  .part.editor .monaco-editor .margin-view-overlays .line-numbers,
+  .tabs-container > .tab,
+  .tabs-container > .tab.active,
+  .monaco-workbench .part.activitybar,
+  .monaco-workbench .part.titlebar,
+  .monaco-workbench .part.sidebar .monaco-list-rows,
+  .monaco-workbench .part.auxiliarybar .monaco-list-rows,
+  .monaco-workbench .part.panel .xterm-screen,
+  .monaco-workbench .part.statusbar {
+    animation: none;
+  }
+}
