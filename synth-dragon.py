@@ -12,10 +12,10 @@ A replacement for "Custom CSS and JS Loader" for a CSS-only theme:
     synth-dragon-steampunk.css (--steampunk), plus synth-dragon-steampunk-max.css
     (--steampunk-max); or one of the all-out modes on the base file:
     synth-dragon-singularity.css (--singularity), plus synth-dragon-singularity-max.css
-    (--singularity-max), synth-dragon-dmt-2013.css (--dmt-2013) or
-    synth-dragon-dmt-2013-2.css (--dmt-2013-2) or
-    synth-dragon-dmt-2013-nolag.css (--dmt-2013-nolag) or
-    synth-dragon-true-dmt.css (--true-dmt). No JS, no URLs, no
+    (--singularity-max), synth-dragon-skyward.css (--skyward) or
+    synth-dragon-wanderer.css (--wanderer) or
+    synth-dragon-wanderer-smooth.css (--wanderer-smooth) or
+    synth-dragon-gateway.css (--gateway). No JS, no URLs, no
     settings, so no workspace or repo can change what is loaded.
   * The CSS is checked before injecting (no '<', backslashes, @import, url(), network URLs...).
 
@@ -25,16 +25,16 @@ Usage (macOS / Linux: python3, Windows: py):
   python3 -I synth-dragon.py apply --chaos     # intense plus synth-dragon-chaos.css (max chaos)
   python3 -I synth-dragon.py apply --meltdown  # chaos plus synth-dragon-meltdown.css
   python3 -I synth-dragon.py apply --maximal   # meltdown plus synth-dragon-maximal.css (testing)
-  python3 -I synth-dragon.py apply --trip      # standalone: DMT / mushroom cyberpunk trip, no grid
+  python3 -I synth-dragon.py apply --trip      # standalone: neon cyberpunk trip with mushrooms, no grid
   python3 -I synth-dragon.py apply --tesla     # standalone: Windows 98 hacker + Tesla coils, no grid
   python3 -I synth-dragon.py apply --steampunk      # brass, gears, lightning over the grid
   python3 -I synth-dragon.py apply --steampunk-max  # steampunk with every dial turned up
   python3 -I synth-dragon.py apply --singularity    # standalone: every mode at once, GPU heavy
   python3 -I synth-dragon.py apply --singularity-max  # singularity turned up, rainbow sphere, load dials
-  python3 -I synth-dragon.py apply --dmt-2013         # singularity max plus a spinning Earth and spiral stairs
-  python3 -I synth-dragon.py apply --dmt-2013-2       # dmt-2013 with turning stairs and an umbrella girl climbing
-  python3 -I synth-dragon.py apply --dmt-2013-nolag   # dmt-2013-2 tuned to run smoothly (no deliberate lag)
-  python3 -I synth-dragon.py apply --true-dmt         # center stairs into a green portal, spirals either side
+  python3 -I synth-dragon.py apply --skyward          # singularity max plus a spinning Earth and spiral stairs
+  python3 -I synth-dragon.py apply --wanderer         # skyward with turning stairs and an umbrella girl climbing
+  python3 -I synth-dragon.py apply --wanderer-smooth  # wanderer tuned to run smoothly (no deliberate lag)
+  python3 -I synth-dragon.py apply --gateway          # center stairs into a green portal, spirals either side
   python3 -I synth-dragon.py remove   # take it out again
   python3 -I synth-dragon.py status   # show whether it is applied and the CSP is intact
 
@@ -72,14 +72,14 @@ SINGULARITY_PATH = os.path.join(HERE, "synth-dragon-singularity.css")  # optiona
 SINGULARITY_MARK = "/* SYNTH-DRAGON MODE: SINGULARITY */"
 SINGULARITY_MAX_PATH = os.path.join(HERE, "synth-dragon-singularity-max.css")  # optional, --singularity-max
 SINGULARITY_MAX_MARK = "/* SYNTH-DRAGON MODE: SINGULARITY MAX */"
-DMT_2013_PATH = os.path.join(HERE, "synth-dragon-dmt-2013.css")  # optional, --dmt-2013
-DMT_2013_MARK = "/* SYNTH-DRAGON MODE: DMT 2013 */"
-DMT_2013_2_PATH = os.path.join(HERE, "synth-dragon-dmt-2013-2.css")  # optional, --dmt-2013-2
-DMT_2013_2_MARK = "/* SYNTH-DRAGON MODE: DMT 2013 2 */"
-DMT_2013_NOLAG_PATH = os.path.join(HERE, "synth-dragon-dmt-2013-nolag.css")  # optional, --dmt-2013-nolag
-DMT_2013_NOLAG_MARK = "/* SYNTH-DRAGON MODE: DMT 2013 NOLAG */"
-TRUE_DMT_PATH = os.path.join(HERE, "synth-dragon-true-dmt.css")  # optional, --true-dmt
-TRUE_DMT_MARK = "/* SYNTH-DRAGON MODE: TRUE DMT */"
+SKYWARD_PATH = os.path.join(HERE, "synth-dragon-skyward.css")  # optional, --skyward
+SKYWARD_MARK = "/* SYNTH-DRAGON MODE: SKYWARD */"
+WANDERER_PATH = os.path.join(HERE, "synth-dragon-wanderer.css")  # optional, --wanderer
+WANDERER_MARK = "/* SYNTH-DRAGON MODE: WANDERER */"
+WANDERER_SMOOTH_PATH = os.path.join(HERE, "synth-dragon-wanderer-smooth.css")  # optional, --wanderer-smooth
+WANDERER_SMOOTH_MARK = "/* SYNTH-DRAGON MODE: WANDERER SMOOTH */"
+GATEWAY_PATH = os.path.join(HERE, "synth-dragon-gateway.css")  # optional, --gateway
+GATEWAY_MARK = "/* SYNTH-DRAGON MODE: GATEWAY */"
 # Each mode lists the extra files layered after synth-dragon.css, in order (later wins).
 MODES = {
     "normal": [],
@@ -100,22 +100,22 @@ MODES = {
     "SINGULARITY": [(SINGULARITY_MARK, SINGULARITY_PATH)],
     "SINGULARITY MAX": [(SINGULARITY_MARK, SINGULARITY_PATH),
                         (SINGULARITY_MAX_MARK, SINGULARITY_MAX_PATH)],
-    "DMT 2013": [(SINGULARITY_MARK, SINGULARITY_PATH), (DMT_2013_MARK, DMT_2013_PATH)],
-    "DMT 2013 2": [(SINGULARITY_MARK, SINGULARITY_PATH), (DMT_2013_2_MARK, DMT_2013_2_PATH)],
-    "DMT 2013 NOLAG": [(SINGULARITY_MARK, SINGULARITY_PATH), (DMT_2013_NOLAG_MARK, DMT_2013_NOLAG_PATH)],
-    "TRUE DMT": [(SINGULARITY_MARK, SINGULARITY_PATH), (TRUE_DMT_MARK, TRUE_DMT_PATH)],
+    "SKYWARD": [(SINGULARITY_MARK, SINGULARITY_PATH), (SKYWARD_MARK, SKYWARD_PATH)],
+    "WANDERER": [(SINGULARITY_MARK, SINGULARITY_PATH), (WANDERER_MARK, WANDERER_PATH)],
+    "WANDERER SMOOTH": [(SINGULARITY_MARK, SINGULARITY_PATH), (WANDERER_SMOOTH_MARK, WANDERER_SMOOTH_PATH)],
+    "GATEWAY": [(SINGULARITY_MARK, SINGULARITY_PATH), (GATEWAY_MARK, GATEWAY_PATH)],
 }
 
 
 def mode_of(html):
-    if TRUE_DMT_MARK in html:  # before SINGULARITY: it includes that file
-        return "TRUE DMT"
-    if DMT_2013_NOLAG_MARK in html:  # before SINGULARITY: it includes that file
-        return "DMT 2013 NOLAG"
-    if DMT_2013_2_MARK in html:  # before SINGULARITY: it includes that file
-        return "DMT 2013 2"
-    if DMT_2013_MARK in html:  # before SINGULARITY: it includes that file
-        return "DMT 2013"
+    if GATEWAY_MARK in html:  # before SINGULARITY: it includes that file
+        return "GATEWAY"
+    if WANDERER_SMOOTH_MARK in html:  # before SINGULARITY: it includes that file
+        return "WANDERER SMOOTH"
+    if WANDERER_MARK in html:  # before SINGULARITY: it includes that file
+        return "WANDERER"
+    if SKYWARD_MARK in html:  # before SINGULARITY: it includes that file
+        return "SKYWARD"
     if SINGULARITY_MAX_MARK in html:  # before SINGULARITY: it includes that file
         return "SINGULARITY MAX"
     if SINGULARITY_MARK in html:
@@ -459,10 +459,10 @@ def main():
         ("apply", "--steampunk-max"): lambda: apply("STEAMPUNK MAX"),
         ("apply", "--singularity"): lambda: apply("SINGULARITY"),
         ("apply", "--singularity-max"): lambda: apply("SINGULARITY MAX"),
-        ("apply", "--dmt-2013"): lambda: apply("DMT 2013"),
-        ("apply", "--dmt-2013-2"): lambda: apply("DMT 2013 2"),
-        ("apply", "--dmt-2013-nolag"): lambda: apply("DMT 2013 NOLAG"),
-        ("apply", "--true-dmt"): lambda: apply("TRUE DMT"),
+        ("apply", "--skyward"): lambda: apply("SKYWARD"),
+        ("apply", "--wanderer"): lambda: apply("WANDERER"),
+        ("apply", "--wanderer-smooth"): lambda: apply("WANDERER SMOOTH"),
+        ("apply", "--gateway"): lambda: apply("GATEWAY"),
         ("remove",): remove,
         ("status",): status,
     }

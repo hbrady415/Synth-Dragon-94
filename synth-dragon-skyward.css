@@ -1,0 +1,510 @@
+/* Skyward: singularity with everything turned up and a spinning Earth, a
+   spiral staircase and a shattering rainbow sphere as the centerpiece. Applied
+   with --skyward, on top of synth-dragon.css and synth-dragon-singularity.css
+   (singularity max is the same idea without the globe and stairs). Go back with any other mode (`apply` alone is
+   the plain theme), from a terminal if VS Code is hard to use.
+
+   The centerpiece is original: a spinning Earth inside a huge rainbow sphere cut
+   into cells, the sphere's shell shattering into a ring of smaller rainbow
+   spheres (the same shape again in miniature), a stone staircase spiralling down
+   from the globe round the whole scene with its steps flowing down it, and stars
+   drifting past. The sphere spans the whole editor area (one across every
+   split); the globe and stairs are drawn per editor group.
+
+   ---- LOAD DIALS ------------------------------------------------------------
+   Edit the six values in the block just below, then run apply again and restart
+   VS Code. The defaults are as heavy as it gets while still looking smooth on an
+   M4 iMac. Turn them up to push the GPU and CPU as hard as you like: past a point
+   it starts to stutter, and the Mac slows itself down before it gets too hot (it
+   throttles; CSS cannot damage it).
+   - --smax-glow: glow radius round the sphere, recomputed every frame. 16px
+     default; 60px and up is heavy.
+   - --smax-blur: the sphere breathes in and out of focus by this much. 0px default
+     (off); every few px costs frames. The single most expensive dial.
+   - --smax-haze: blurs the whole editor area, code included, every frame. 0px
+     default (off). Even 1px makes code soft; 6px+ is unreadable and brutal on the
+     GPU. For load testing, not for working.
+   - --smax-repaint: "running" makes the code's glow pulse, which redraws every
+     visible line of text on the CPU every frame. "paused" holds the glow still
+     (it stays, it just stops redrawing).
+   Lengths need "px" (60px, not 60) and the switches must be exactly running or
+   paused: anything else is ignored silently, and a length without a unit can
+   take a whole effect (the sphere's colors, the color warp) down with it.
+
+   OVERLOAD (on by default, because the point is to see it lag):
+   - --smax-overload: "running" makes the steps flow down the staircase, the
+     small spheres churn through the shattered ring, and a huge soft shadow
+     swell round the big sphere. None of them can run on the GPU's fast path: the
+     browser repaints all three, the size of the editor area, on the CPU every
+     frame, so frames visibly drop and the whole mode stutters. VS Code itself gets sluggish too (typing lags while
+     it is on). "paused" switches it off and the mode runs smooth again.
+   - --smax-smear: how far the shadow spreads. The bigger, the slower every
+     frame paints. Measured at 2560x1440 Retina on the M4: overload paused 60
+     fps, 160px about 54 fps, 800px default about 28 fps (visibly choppy). Go
+     higher for a slideshow. Only does anything while --smax-overload is
+     running.
+   If VS Code gets too slow to use, run `apply` with any other mode from a
+   terminal and restart it. */
+.monaco-workbench {
+  --smax-glow: 16px;
+  --smax-blur: 0px;
+  --smax-haze: 0px;
+  --smax-repaint: running;
+  --smax-overload: running;
+  --smax-smear: 800px;
+}
+
+/* Everything else kept from singularity: nothing strobes (measured at most 3
+   flashes per second at the busiest spot), text never moves, everything added is
+   click-through, and "reduce motion" stops all of it. */
+
+/* ---- The prism sphere (once, over the whole editor area) ------------------ */
+
+/* VS Code uses no ::before/::after on the editor area's grid. Pop-ups are drawn
+   position: fixed, so overflow: clip here never cuts them off. */
+.monaco-workbench .part.editor > .content .grid-view-container {
+  position: relative;
+  overflow: clip;
+}
+
+.monaco-workbench .part.editor > .content .grid-view-container::before,
+.monaco-workbench .part.editor > .content .grid-view-container::after,
+.monaco-workbench .part.editor > .content .grid-view-container > .monaco-grid-view::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  border-radius: 50%;
+  translate: -50% -50%; /* the property, not transform: see below */
+  z-index: 4;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+
+/* The sphere: a rainbow cut into cells by 24 meridians and rings every 40px, seen
+   from above its pole, lit white-hot at the middle and darkening to the rim. The
+   cells come from three masks that all have to agree (the cell pattern twice and
+   the round outline). One turn per 60 s: 0.4 cell edges per second pass any
+   point. It breathes 0.9x to 1.08x over 6 s and its colors go round every 10 s. */
+.monaco-workbench .part.editor > .content .grid-view-container::before {
+  width: 80vmin;
+  height: 80vmin;
+  opacity: 0.75;
+  background:
+    radial-gradient(circle closest-side, #ffffff70 0, #ffffff20 18%, transparent 40%),
+    radial-gradient(circle closest-side, transparent 0 55%, #00000000 55%, #10002080 100%),
+    conic-gradient(from 0deg, #ff2a2a, #ff9a00, #ffe600, #39ff14, #00e0ff, #2a6aff, #8a2aff, #ff2ad4, #ff2a2a);
+  -webkit-mask-image:
+    repeating-conic-gradient(from 0deg, #000 0 14deg, transparent 14deg 15deg),
+    repeating-radial-gradient(circle, #000 0 36px, transparent 36px 40px),
+    radial-gradient(circle closest-side, #000 97%, transparent 100%);
+  -webkit-mask-composite: source-in, source-in;
+  mask-image:
+    repeating-conic-gradient(from 0deg, #000 0 14deg, transparent 14deg 15deg),
+    repeating-radial-gradient(circle, #000 0 36px, transparent 36px 40px),
+    radial-gradient(circle closest-side, #000 97%, transparent 100%);
+  mask-composite: intersect;
+  animation:
+    smax-gate 60s linear infinite,
+    smax-breathe 6s ease-in-out infinite alternate,
+    smax-gate-color 10s linear infinite,
+    smax-smear 3s ease-in-out infinite alternate;
+  animation-play-state: running, running, running, var(--smax-overload);
+}
+
+/* Overload: a huge soft rainbow shadow swelling round the sphere. A box-shadow
+   is painted, not composited, and its cost grows with the blur, so animating
+   it at --smax-smear repaints a vast blurred area on the CPU every frame. */
+@keyframes smax-smear {
+  from { box-shadow: 0 0 calc(var(--smax-smear) * 0.5) calc(var(--smax-smear) * 0.1) #ff00d460; }
+  to   { box-shadow: 0 0 var(--smax-smear) calc(var(--smax-smear) * 0.3) #00f0ff60; }
+}
+
+/* Centered with the individual `translate` property, which applies after
+   `rotate` and `scale`, so both spin and breathe round the middle. (With
+   `transform: translate(...)` they would act on the box before it was moved,
+   and the sphere would orbit off round the screen.) */
+@keyframes smax-gate {
+  from { rotate: 0deg; }
+  to   { rotate: 360deg; }
+}
+
+@keyframes smax-gate-back {
+  from { rotate: 0deg; }
+  to   { rotate: -360deg; }
+}
+
+@keyframes smax-breathe {
+  from { scale: 0.9; }
+  to   { scale: 1.08; }
+}
+
+@keyframes smax-gate-color {
+  0%   { filter: hue-rotate(0deg) saturate(1.6) blur(0px) drop-shadow(0 0 var(--smax-glow) #ff00d4); }
+  50%  { filter: hue-rotate(180deg) saturate(1.6) blur(var(--smax-blur)) drop-shadow(0 0 var(--smax-glow) #00f0ff); }
+  100% { filter: hue-rotate(360deg) saturate(1.6) blur(0px) drop-shadow(0 0 var(--smax-glow) #ff00d4); }
+}
+
+/* The shattering shell (on VS Code's grid element, the grid container's only
+   child, which has no ::before/::after of its own): past the sphere's rim it breaks into a ring of small
+   rainbow spheres, each a copy of the big one in miniature (the fractal), packed
+   in a 96px grid. The ring turns the other way once per 90 s and swells out and
+   back as the sphere breathes in, as if bursting apart and pulling together. */
+.monaco-workbench .part.editor > .content .grid-view-container > .monaco-grid-view::before {
+  z-index: 5;
+  width: 150vmax;
+  height: 150vmax;
+  opacity: 0.6;
+  background:
+    radial-gradient(circle 14px at 48px 48px, #ffffffc0 0, transparent 100%) 0 0 / 96px 96px,
+    conic-gradient(from 0deg at 48px 48px, #ff2a2a, #ffe600, #39ff14, #00e0ff, #8a2aff, #ff2ad4, #ff2a2a) 0 0 / 96px 96px;
+  -webkit-mask-image:
+    radial-gradient(circle closest-side, transparent 0 41vmin, #000 47vmin, #000 58vmin, transparent 75vmax),
+    radial-gradient(circle 34px at 48px 48px, #000 0 92%, transparent 100%);
+  -webkit-mask-size: 100% 100%, 96px 96px;
+  -webkit-mask-repeat: no-repeat, repeat;
+  -webkit-mask-composite: source-in;
+  mask-image:
+    radial-gradient(circle closest-side, transparent 0 41vmin, #000 47vmin, #000 58vmin, transparent 75vmax),
+    radial-gradient(circle 34px at 48px 48px, #000 0 92%, transparent 100%);
+  mask-size: 100% 100%, 96px 96px;
+  mask-repeat: no-repeat, repeat;
+  mask-composite: intersect; /* small spheres, kept only inside the ring */
+  animation:
+    smax-gate-back 90s linear infinite,
+    smax-burst 6s ease-in-out infinite alternate-reverse,
+    sing-hue 14s linear infinite,
+    smax-churn 8s linear infinite;
+  animation-play-state: running, running, running, var(--smax-overload);
+}
+
+/* Overload: the small spheres slide one tile through their mask every 8 s.
+   Moving a background (not the element) cannot be handed to the GPU, so the
+   whole 150vmax layer is repainted on the CPU every frame. */
+@keyframes smax-churn {
+  from { background-position: 0 0, 0 0; }
+  to   { background-position: 96px 96px, 96px 96px; }
+}
+
+@keyframes smax-burst {
+  from { scale: 0.95; }
+  to   { scale: 1.12; }
+}
+
+/* ---- The spinning Earth and the spiral staircase (once, over the whole area) */
+
+/* The globe: an ocean-blue sphere with continents and clouds scrolling across it
+   (the land goes round once per 20 s, clouds a little faster), shaded dark at
+   the rim and lit from the upper left, with a breathing blue atmosphere, in the
+   middle of the rainbow sphere. It is the one thing the color warp leaves alone. Its
+   surface is a moving background, which is repainted every frame (a 240px
+   disc, cheap next to the overload layers). Shown at 180px across. */
+.monaco-workbench .part.editor > .content .grid-view-container > .monaco-grid-view::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  pointer-events: none;
+  width: 240px;
+  height: 240px;
+  scale: 0.75; /* drawn at 240px, shown at 180px */
+  border-radius: 50%;
+  mix-blend-mode: normal;
+  opacity: 0.9;
+  z-index: 22; /* above the color warp (21), so it always looks like Earth */
+  background:
+    radial-gradient(circle at 34% 30%, #ffffff70 0, #ffffff10 22%, transparent 40%),
+    radial-gradient(circle at 42% 40%, transparent 0 50%, #00142a70 78%, #000814e8 100%),
+    radial-gradient(ellipse 40px 8px at 42px 108px, #ffffffb0 0 60%, transparent 100%),
+    radial-gradient(ellipse 49px 8px at 94px 49px, #ffffffb0 0 60%, transparent 100%),
+    radial-gradient(ellipse 44px 10px at 144px 143px, #ffffffb0 0 60%, transparent 100%),
+    radial-gradient(ellipse 38px 7px at 260px 86px, #ffffffb0 0 60%, transparent 100%),
+    radial-gradient(ellipse 43px 11px at 227px 76px, #ffffffb0 0 60%, transparent 100%),
+    radial-gradient(ellipse 41px 6px at 254px 113px, #ffffffb0 0 60%, transparent 100%),
+    radial-gradient(ellipse 48px 8px at 67px 117px, #ffffffb0 0 60%, transparent 100%),
+    radial-gradient(ellipse 38px 9px at 184px 159px, #ffffffb0 0 60%, transparent 100%),
+    radial-gradient(ellipse 44px 7px at 72px 93px, #ffffffb0 0 60%, transparent 100%),
+    radial-gradient(ellipse 30px 14px at 59px 67px, #3a9a3a 0 85%, transparent 100%),
+    radial-gradient(ellipse 27px 14px at 62px 64px, #6a9a3a 0 85%, transparent 100%),
+    radial-gradient(ellipse 28px 14px at 65px 71px, #3a9a3a 0 85%, transparent 100%),
+    radial-gradient(ellipse 28px 14px at 97px 85px, #6a9a3a 0 85%, transparent 100%),
+    radial-gradient(ellipse 28px 15px at 43px 70px, #6a9a3a 0 85%, transparent 100%),
+    radial-gradient(ellipse 24px 24px at 49px 66px, #4aa83a 0 85%, transparent 100%),
+    radial-gradient(ellipse 13px 14px at 66px 142px, #b89048 0 85%, transparent 100%),
+    radial-gradient(ellipse 13px 22px at 64px 130px, #6a9a3a 0 85%, transparent 100%),
+    radial-gradient(ellipse 21px 18px at 90px 139px, #4aa83a 0 85%, transparent 100%),
+    radial-gradient(ellipse 13px 21px at 91px 144px, #c8a860 0 85%, transparent 100%),
+    radial-gradient(ellipse 30px 19px at 230px 84px, #3a9a3a 0 85%, transparent 100%),
+    radial-gradient(ellipse 36px 14px at 204px 87px, #6a9a3a 0 85%, transparent 100%),
+    radial-gradient(ellipse 22px 19px at 225px 109px, #2e8a40 0 85%, transparent 100%),
+    radial-gradient(ellipse 31px 22px at 219px 84px, #3a9a3a 0 85%, transparent 100%),
+    radial-gradient(ellipse 30px 20px at 253px 108px, #3a9a3a 0 85%, transparent 100%),
+    radial-gradient(ellipse 32px 20px at 246px 82px, #6a9a3a 0 85%, transparent 100%),
+    radial-gradient(ellipse 34px 12px at 215px 85px, #6a9a3a 0 85%, transparent 100%),
+    radial-gradient(ellipse 14px 13px at 255px 152px, #2e8a40 0 85%, transparent 100%),
+    radial-gradient(ellipse 13px 20px at 248px 145px, #3a9a3a 0 85%, transparent 100%),
+    radial-gradient(ellipse 12px 12px at 249px 148px, #6a9a3a 0 85%, transparent 100%),
+    radial-gradient(ellipse 14px 15px at 272px 146px, #6a9a3a 0 85%, transparent 100%),
+    radial-gradient(ellipse 16px 12px at 390px 111px, #4aa83a 0 85%, transparent 100%),
+    radial-gradient(ellipse 16px 12px at 349px 129px, #4aa83a 0 85%, transparent 100%),
+    radial-gradient(ellipse 21px 19px at 366px 117px, #3a9a3a 0 85%, transparent 100%),
+    radial-gradient(ellipse 26px 16px at 368px 130px, #6a9a3a 0 85%, transparent 100%),
+    radial-gradient(ellipse 20px 13px at 366px 117px, #4aa83a 0 85%, transparent 100%),
+    radial-gradient(ellipse 8px 8px at 320px 56px, #3a9a3a 0 85%, transparent 100%),
+    radial-gradient(ellipse 11px 12px at 320px 61px, #3a9a3a 0 85%, transparent 100%),
+    radial-gradient(ellipse 10px 10px at 320px 56px, #2e8a40 0 85%, transparent 100%),
+    radial-gradient(ellipse 120px 14px at 50% 6px, #f4fbff 0 80%, transparent 100%),
+    radial-gradient(ellipse 120px 14px at 50% calc(100% - 6px), #f4fbff 0 80%, transparent 100%),
+    radial-gradient(circle at 40% 40%, #3aa0ff, #0e4aa8 60%, #062058);
+  background-size:
+    100% 100%, 100% 100%,
+    300px 220px, 300px 220px, 300px 220px, 300px 220px, 300px 220px, 300px 220px, 300px 220px, 300px 220px, 300px 220px,
+    440px 220px, 440px 220px, 440px 220px, 440px 220px, 440px 220px, 440px 220px, 440px 220px, 440px 220px, 440px 220px, 440px 220px, 440px 220px, 440px 220px, 440px 220px, 440px 220px, 440px 220px, 440px 220px, 440px 220px, 440px 220px, 440px 220px, 440px 220px, 440px 220px, 440px 220px, 440px 220px, 440px 220px, 440px 220px, 440px 220px, 440px 220px, 440px 220px, 440px 220px,
+    100% 100%, 100% 100%, 100% 100%;
+  background-repeat: no-repeat, no-repeat,
+    repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x,
+    no-repeat, no-repeat, no-repeat;
+  background-position:
+    0 0, 0 0,
+    0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px,
+    0 0, 0 0, 0 0;
+  animation:
+    smax-spin 20s linear infinite,
+    smax-atmos 3s ease-in-out infinite alternate;
+}
+
+@keyframes smax-spin {
+  from { background-position:
+    0 0, 0 0,
+    0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px, 0 10px,
+    0 0, 0 0, 0 0; }
+  to   { background-position:
+    0 0, 0 0,
+    -600px 10px, -600px 10px, -600px 10px, -600px 10px, -600px 10px, -600px 10px, -600px 10px, -600px 10px, -600px 10px,
+    -440px 10px, -440px 10px, -440px 10px, -440px 10px, -440px 10px, -440px 10px, -440px 10px, -440px 10px, -440px 10px, -440px 10px, -440px 10px, -440px 10px, -440px 10px, -440px 10px, -440px 10px, -440px 10px, -440px 10px, -440px 10px, -440px 10px, -440px 10px, -440px 10px, -440px 10px, -440px 10px, -440px 10px, -440px 10px, -440px 10px, -440px 10px, -440px 10px, -440px 10px,
+    0 0, 0 0, 0 0; }
+}
+
+@keyframes smax-atmos {
+  from { filter: drop-shadow(0 0 10px #6ac8ff) drop-shadow(0 0 2px #e8f8ff); }
+  to   { filter: drop-shadow(0 0 30px #6ac8ff) drop-shadow(0 0 4px #e8f8ff); }
+}
+
+/* The staircase (replaces the wormhole): it leaves the bottom of the globe and
+   spirals one and a half turns round the whole scene, out past the edges of the
+   editor, widening as it comes toward you. Each step is a pale lavender stone
+   tread with a dark violet riser below it, 6 degrees apart, so the outer steps
+   are big and the inner ones small. The steps flow down the stairs at half a
+   step per second, like an escalator going down (see the keyframes). Moving
+   the outline repaints the whole stair every frame, so it is part of the
+   overload: with --smax-overload paused the steps stand still. */
+.monaco-workbench .part.editor > .content .grid-view-container::after {
+  width: max(125vmax, 1900px); /* the spiral reaches 910px from the middle */
+  height: max(125vmax, 1900px);
+  z-index: 6;
+  opacity: 0.6;
+  mix-blend-mode: normal;
+  border-radius: 0;
+  background:
+    repeating-conic-gradient(from 0deg at 50% 50%,
+      #f6f0ff 0deg, #ddd0f4 3.6deg, #b8a4dc 4.5deg, #4a2a7a 4.6deg, #2a1450 5.8deg, #f6f0ff 6deg);
+  clip-path: polygon(calc(50% + 0.0px) calc(50% + 98.0px), calc(50% + -6.4px) calc(50% + 101.9px), calc(50% + -13.3px) calc(50% + 105.5px), calc(50% + -20.7px) calc(50% + 108.5px), calc(50% + -28.5px) calc(50% + 111.0px), calc(50% + -36.7px) calc(50% + 112.9px), calc(50% + -45.2px) calc(50% + 114.3px), calc(50% + -54.1px) calc(50% + 114.9px), calc(50% + -63.2px) calc(50% + 114.9px), calc(50% + -72.5px) calc(50% + 114.3px), calc(50% + -82.0px) calc(50% + 112.8px), calc(50% + -91.5px) calc(50% + 110.7px), calc(50% + -101.2px) calc(50% + 107.7px), calc(50% + -110.7px) calc(50% + 104.0px), calc(50% + -120.2px) calc(50% + 99.5px), calc(50% + -129.6px) calc(50% + 94.2px), calc(50% + -138.8px) calc(50% + 88.1px), calc(50% + -147.7px) calc(50% + 81.2px), calc(50% + -156.2px) calc(50% + 73.5px), calc(50% + -164.4px) calc(50% + 65.1px), calc(50% + -172.1px) calc(50% + 55.9px), calc(50% + -179.3px) calc(50% + 46.0px), calc(50% + -185.9px) calc(50% + 35.5px), calc(50% + -191.9px) calc(50% + 24.2px), calc(50% + -197.1px) calc(50% + 12.4px), calc(50% + -201.7px) calc(50% + 0.0px), calc(50% + -205.4px) calc(50% + -12.9px), calc(50% + -208.3px) calc(50% + -26.3px), calc(50% + -210.3px) calc(50% + -40.1px), calc(50% + -211.4px) calc(50% + -54.3px), calc(50% + -211.5px) calc(50% + -68.7px), calc(50% + -210.6px) calc(50% + -83.4px), calc(50% + -208.7px) calc(50% + -98.2px), calc(50% + -205.8px) calc(50% + -113.1px), calc(50% + -201.8px) calc(50% + -128.1px), calc(50% + -196.7px) calc(50% + -142.9px), calc(50% + -190.5px) calc(50% + -157.6px), calc(50% + -183.3px) calc(50% + -172.1px), calc(50% + -175.0px) calc(50% + -186.3px), calc(50% + -165.6px) calc(50% + -200.1px), calc(50% + -155.1px) calc(50% + -213.5px), calc(50% + -143.6px) calc(50% + -226.3px), calc(50% + -131.1px) calc(50% + -238.5px), calc(50% + -117.6px) calc(50% + -250.0px), calc(50% + -103.2px) calc(50% + -260.8px), calc(50% + -87.9px) calc(50% + -270.7px), calc(50% + -71.8px) calc(50% + -279.7px), calc(50% + -54.9px) calc(50% + -287.7px), calc(50% + -37.2px) calc(50% + -294.7px), calc(50% + -18.9px) calc(50% + -300.6px), calc(50% + -0.0px) calc(50% + -305.3px), calc(50% + 19.4px) calc(50% + -308.9px), calc(50% + 39.3px) calc(50% + -311.2px), calc(50% + 59.5px) calc(50% + -312.2px), calc(50% + 80.1px) calc(50% + -311.8px), calc(50% + 100.8px) calc(50% + -310.1px), calc(50% + 121.6px) calc(50% + -307.0px), calc(50% + 142.4px) calc(50% + -302.6px), calc(50% + 163.1px) calc(50% + -296.6px), calc(50% + 183.6px) calc(50% + -289.3px), calc(50% + 203.9px) calc(50% + -280.6px), calc(50% + 223.7px) calc(50% + -270.4px), calc(50% + 243.1px) calc(50% + -258.9px), calc(50% + 261.9px) calc(50% + -245.9px), calc(50% + 280.0px) calc(50% + -231.6px), calc(50% + 297.4px) calc(50% + -216.0px), calc(50% + 313.8px) calc(50% + -199.2px), calc(50% + 329.4px) calc(50% + -181.1px), calc(50% + 343.8px) calc(50% + -161.8px), calc(50% + 357.2px) calc(50% + -141.4px), calc(50% + 369.3px) calc(50% + -120.0px), calc(50% + 380.1px) calc(50% + -97.6px), calc(50% + 389.6px) calc(50% + -74.3px), calc(50% + 397.6px) calc(50% + -50.2px), calc(50% + 404.1px) calc(50% + -25.4px), calc(50% + 409.0px) calc(50% + -0.0px), calc(50% + 412.3px) calc(50% + 25.9px), calc(50% + 414.0px) calc(50% + 52.3px), calc(50% + 414.0px) calc(50% + 79.0px), calc(50% + 412.2px) calc(50% + 105.8px), calc(50% + 408.7px) calc(50% + 132.8px), calc(50% + 403.4px) calc(50% + 159.7px), calc(50% + 396.4px) calc(50% + 186.5px), calc(50% + 387.5px) calc(50% + 213.0px), calc(50% + 376.9px) calc(50% + 239.2px), calc(50% + 364.5px) calc(50% + 264.8px), calc(50% + 350.3px) calc(50% + 289.8px), calc(50% + 334.4px) calc(50% + 314.1px), calc(50% + 316.9px) calc(50% + 337.5px), calc(50% + 297.7px) calc(50% + 359.9px), calc(50% + 277.0px) calc(50% + 381.2px), calc(50% + 254.7px) calc(50% + 401.4px), calc(50% + 231.0px) calc(50% + 420.2px), calc(50% + 205.9px) calc(50% + 437.6px), calc(50% + 179.6px) calc(50% + 453.6px), calc(50% + 152.0px) calc(50% + 467.9px), calc(50% + 123.4px) calc(50% + 480.5px), calc(50% + 93.7px) calc(50% + 491.4px), calc(50% + 63.2px) calc(50% + 500.4px), calc(50% + 31.9px) calc(50% + 507.5px), calc(50% + 0.0px) calc(50% + 512.7px), calc(50% + -32.5px) calc(50% + 515.8px), calc(50% + -65.3px) calc(50% + 516.9px), calc(50% + -98.4px) calc(50% + 515.8px), calc(50% + -131.6px) calc(50% + 512.6px), calc(50% + -164.8px) calc(50% + 507.3px), calc(50% + -197.9px) calc(50% + 499.8px), calc(50% + -230.7px) calc(50% + 490.2px), calc(50% + -263.0px) calc(50% + 478.3px), calc(50% + -294.7px) calc(50% + 464.4px), calc(50% + -325.7px) calc(50% + 448.3px), calc(50% + -355.9px) calc(50% + 430.2px), calc(50% + -385.0px) calc(50% + 410.0px), calc(50% + -413.0px) calc(50% + 387.9px), calc(50% + -439.8px) calc(50% + 363.8px), calc(50% + -465.1px) calc(50% + 337.9px), calc(50% + -488.9px) calc(50% + 310.3px), calc(50% + -511.1px) calc(50% + 281.0px), calc(50% + -531.4px) calc(50% + 250.1px), calc(50% + -549.9px) calc(50% + 217.7px), calc(50% + -566.5px) calc(50% + 184.1px), calc(50% + -580.9px) calc(50% + 149.2px), calc(50% + -593.2px) calc(50% + 113.2px), calc(50% + -603.3px) calc(50% + 76.2px), calc(50% + -611.0px) calc(50% + 38.4px), calc(50% + -616.4px) calc(50% + 0.0px), calc(50% + -619.3px) calc(50% + -39.0px), calc(50% + -619.7px) calc(50% + -78.3px), calc(50% + -617.7px) calc(50% + -117.8px), calc(50% + -613.1px) calc(50% + -157.4px), calc(50% + -605.9px) calc(50% + -196.9px), calc(50% + -596.2px) calc(50% + -236.1px), calc(50% + -584.0px) calc(50% + -274.8px), calc(50% + -569.2px) calc(50% + -312.9px), calc(50% + -551.9px) calc(50% + -350.3px), calc(50% + -532.2px) calc(50% + -386.7px), calc(50% + -510.1px) calc(50% + -422.0px), calc(50% + -485.6px) calc(50% + -456.0px), calc(50% + -458.8px) calc(50% + -488.6px), calc(50% + -429.9px) calc(50% + -519.6px), calc(50% + -398.9px) calc(50% + -549.0px), calc(50% + -365.8px) calc(50% + -576.4px), calc(50% + -330.9px) calc(50% + -601.9px), calc(50% + -294.2px) calc(50% + -625.2px), calc(50% + -255.9px) calc(50% + -646.3px), calc(50% + -216.1px) calc(50% + -665.1px), calc(50% + -174.9px) calc(50% + -681.3px), calc(50% + -132.6px) calc(50% + -695.1px), calc(50% + -89.2px) calc(50% + -706.1px), calc(50% + -45.0px) calc(50% + -714.5px), calc(50% + -0.0px) calc(50% + -720.0px), calc(50% + -0.0px) calc(50% + -910.0px), calc(50% + -56.8px) calc(50% + -903.0px), calc(50% + -112.7px) calc(50% + -892.5px), calc(50% + -167.6px) calc(50% + -878.5px), calc(50% + -221.1px) calc(50% + -861.2px), calc(50% + -273.1px) calc(50% + -840.6px), calc(50% + -323.5px) calc(50% + -817.0px), calc(50% + -371.9px) calc(50% + -790.3px), calc(50% + -418.3px) calc(50% + -760.8px), calc(50% + -462.4px) calc(50% + -728.6px), calc(50% + -504.2px) calc(50% + -693.9px), calc(50% + -543.4px) calc(50% + -656.9px), calc(50% + -580.0px) calc(50% + -617.7px), calc(50% + -613.9px) calc(50% + -576.4px), calc(50% + -644.8px) calc(50% + -533.4px), calc(50% + -672.8px) calc(50% + -488.8px), calc(50% + -697.8px) calc(50% + -442.8px), calc(50% + -719.6px) calc(50% + -395.6px), calc(50% + -738.3px) calc(50% + -347.4px), calc(50% + -753.8px) calc(50% + -298.4px), calc(50% + -766.1px) calc(50% + -248.9px), calc(50% + -775.1px) calc(50% + -199.0px), calc(50% + -781.0px) calc(50% + -149.0px), calc(50% + -783.6px) calc(50% + -99.0px), calc(50% + -783.0px) calc(50% + -49.3px), calc(50% + -779.4px) calc(50% + 0.0px), calc(50% + -772.6px) calc(50% + 48.6px), calc(50% + -762.8px) calc(50% + 96.4px), calc(50% + -750.2px) calc(50% + 143.1px), calc(50% + -734.6px) calc(50% + 188.6px), calc(50% + -716.4px) calc(50% + 232.8px), calc(50% + -695.5px) calc(50% + 275.4px), calc(50% + -672.1px) calc(50% + 316.3px), calc(50% + -646.3px) calc(50% + 355.3px), calc(50% + -618.3px) calc(50% + 392.4px), calc(50% + -588.2px) calc(50% + 427.4px), calc(50% + -556.2px) calc(50% + 460.1px), calc(50% + -522.4px) calc(50% + 490.6px), calc(50% + -487.0px) calc(50% + 518.6px), calc(50% + -450.1px) calc(50% + 544.1px), calc(50% + -412.0px) calc(50% + 567.1px), calc(50% + -372.8px) calc(50% + 587.4px), calc(50% + -332.7px) calc(50% + 605.1px), calc(50% + -291.8px) calc(50% + 620.1px), calc(50% + -250.3px) calc(50% + 632.3px), calc(50% + -208.5px) calc(50% + 641.8px), calc(50% + -166.5px) calc(50% + 648.6px), calc(50% + -124.5px) calc(50% + 652.6px), calc(50% + -82.6px) calc(50% + 653.9px), calc(50% + -41.1px) calc(50% + 652.6px), calc(50% + 0.0px) calc(50% + 648.7px), calc(50% + 40.4px) calc(50% + 642.2px), calc(50% + 80.0px) calc(50% + 633.2px), calc(50% + 118.6px) calc(50% + 621.8px), calc(50% + 156.1px) calc(50% + 608.1px), calc(50% + 192.4px) calc(50% + 592.1px), calc(50% + 227.3px) calc(50% + 574.0px), calc(50% + 260.6px) calc(50% + 553.8px), calc(50% + 292.4px) calc(50% + 531.8px), calc(50% + 322.4px) calc(50% + 508.0px), calc(50% + 350.6px) calc(50% + 482.5px), calc(50% + 376.8px) calc(50% + 455.5px), calc(50% + 401.1px) calc(50% + 427.2px), calc(50% + 423.3px) calc(50% + 397.5px), calc(50% + 443.4px) calc(50% + 366.8px), calc(50% + 461.4px) calc(50% + 335.2px), calc(50% + 477.1px) calc(50% + 302.8px), calc(50% + 490.6px) calc(50% + 269.7px), calc(50% + 501.8px) calc(50% + 236.1px), calc(50% + 510.8px) calc(50% + 202.2px), calc(50% + 517.5px) calc(50% + 168.2px), calc(50% + 522.0px) calc(50% + 134.0px), calc(50% + 524.2px) calc(50% + 100.0px), calc(50% + 524.3px) calc(50% + 66.2px), calc(50% + 522.2px) calc(50% + 32.9px), calc(50% + 518.0px) calc(50% + -0.0px), calc(50% + 511.8px) calc(50% + -32.2px), calc(50% + 503.6px) calc(50% + -63.6px), calc(50% + 493.4px) calc(50% + -94.1px), calc(50% + 481.5px) calc(50% + -123.6px), calc(50% + 467.8px) calc(50% + -152.0px), calc(50% + 452.5px) calc(50% + -179.2px), calc(50% + 435.6px) calc(50% + -205.0px), calc(50% + 417.3px) calc(50% + -229.4px), calc(50% + 397.7px) calc(50% + -252.4px), calc(50% + 376.8px) calc(50% + -273.8px), calc(50% + 354.8px) calc(50% + -293.5px), calc(50% + 331.9px) calc(50% + -311.7px), calc(50% + 308.1px) calc(50% + -328.1px), calc(50% + 283.6px) calc(50% + -342.8px), calc(50% + 258.4px) calc(50% + -355.7px), calc(50% + 232.8px) calc(50% + -366.8px), calc(50% + 206.7px) calc(50% + -376.1px), calc(50% + 180.5px) calc(50% + -383.6px), calc(50% + 154.1px) calc(50% + -389.3px), calc(50% + 127.8px) calc(50% + -393.2px), calc(50% + 101.5px) calc(50% + -395.4px), calc(50% + 75.5px) calc(50% + -395.9px), calc(50% + 49.9px) calc(50% + -394.7px), calc(50% + 24.6px) calc(50% + -391.8px), calc(50% + -0.0px) calc(50% + -387.3px), calc(50% + -24.0px) calc(50% + -381.4px), calc(50% + -47.2px) calc(50% + -373.9px), calc(50% + -69.6px) calc(50% + -365.1px), calc(50% + -91.1px) calc(50% + -354.9px), calc(50% + -111.6px) calc(50% + -343.5px), calc(50% + -131.0px) calc(50% + -331.0px), calc(50% + -149.3px) calc(50% + -317.4px), calc(50% + -166.5px) calc(50% + -302.8px), calc(50% + -182.3px) calc(50% + -287.3px), calc(50% + -197.0px) calc(50% + -271.1px), calc(50% + -210.3px) calc(50% + -254.2px), calc(50% + -222.2px) calc(50% + -236.6px), calc(50% + -232.8px) calc(50% + -218.6px), calc(50% + -242.1px) calc(50% + -200.3px), calc(50% + -249.9px) calc(50% + -181.6px), calc(50% + -256.4px) calc(50% + -162.7px), calc(50% + -261.6px) calc(50% + -143.8px), calc(50% + -265.4px) calc(50% + -124.9px), calc(50% + -267.8px) calc(50% + -106.0px), calc(50% + -269.0px) calc(50% + -87.4px), calc(50% + -268.9px) calc(50% + -69.0px), calc(50% + -267.5px) calc(50% + -51.0px), calc(50% + -265.0px) calc(50% + -33.5px), calc(50% + -261.4px) calc(50% + -16.4px), calc(50% + -256.7px) calc(50% + 0.0px), calc(50% + -250.9px) calc(50% + 15.8px), calc(50% + -244.3px) calc(50% + 30.9px), calc(50% + -236.7px) calc(50% + 45.2px), calc(50% + -228.4px) calc(50% + 58.6px), calc(50% + -219.3px) calc(50% + 71.2px), calc(50% + -209.5px) calc(50% + 82.9px), calc(50% + -199.1px) calc(50% + 93.7px), calc(50% + -188.3px) calc(50% + 103.5px), calc(50% + -177.0px) calc(50% + 112.3px), calc(50% + -165.4px) calc(50% + 120.1px), calc(50% + -153.5px) calc(50% + 127.0px), calc(50% + -141.4px) calc(50% + 132.8px), calc(50% + -129.2px) calc(50% + 137.6px), calc(50% + -117.0px) calc(50% + 141.4px), calc(50% + -104.8px) calc(50% + 144.2px), calc(50% + -92.7px) calc(50% + 146.1px), calc(50% + -80.8px) calc(50% + 147.1px), calc(50% + -69.2px) calc(50% + 147.1px), calc(50% + -57.9px) calc(50% + 146.3px), calc(50% + -47.0px) calc(50% + 144.7px), calc(50% + -36.5px) calc(50% + 142.3px), calc(50% + -26.5px) calc(50% + 139.2px), calc(50% + -17.1px) calc(50% + 135.4px), calc(50% + -8.2px) calc(50% + 131.0px), calc(50% + 0.0px) calc(50% + 126.0px));
+  animation: smax-steps 12s linear infinite;
+  animation-play-state: var(--smax-overload);
+}
+
+/* The layer turns one step (6 degrees) clockwise, down the stairs, while its
+   outline turns back by the same amount, so on screen the staircase stays put and only the steps
+   move down it. After one step everything looks exactly as at the start. */
+@keyframes smax-steps {
+  from {
+    rotate: 0deg;
+    clip-path: polygon(calc(50% + 0.0px) calc(50% + 98.0px), calc(50% + -6.4px) calc(50% + 101.9px), calc(50% + -13.3px) calc(50% + 105.5px), calc(50% + -20.7px) calc(50% + 108.5px), calc(50% + -28.5px) calc(50% + 111.0px), calc(50% + -36.7px) calc(50% + 112.9px), calc(50% + -45.2px) calc(50% + 114.3px), calc(50% + -54.1px) calc(50% + 114.9px), calc(50% + -63.2px) calc(50% + 114.9px), calc(50% + -72.5px) calc(50% + 114.3px), calc(50% + -82.0px) calc(50% + 112.8px), calc(50% + -91.5px) calc(50% + 110.7px), calc(50% + -101.2px) calc(50% + 107.7px), calc(50% + -110.7px) calc(50% + 104.0px), calc(50% + -120.2px) calc(50% + 99.5px), calc(50% + -129.6px) calc(50% + 94.2px), calc(50% + -138.8px) calc(50% + 88.1px), calc(50% + -147.7px) calc(50% + 81.2px), calc(50% + -156.2px) calc(50% + 73.5px), calc(50% + -164.4px) calc(50% + 65.1px), calc(50% + -172.1px) calc(50% + 55.9px), calc(50% + -179.3px) calc(50% + 46.0px), calc(50% + -185.9px) calc(50% + 35.5px), calc(50% + -191.9px) calc(50% + 24.2px), calc(50% + -197.1px) calc(50% + 12.4px), calc(50% + -201.7px) calc(50% + 0.0px), calc(50% + -205.4px) calc(50% + -12.9px), calc(50% + -208.3px) calc(50% + -26.3px), calc(50% + -210.3px) calc(50% + -40.1px), calc(50% + -211.4px) calc(50% + -54.3px), calc(50% + -211.5px) calc(50% + -68.7px), calc(50% + -210.6px) calc(50% + -83.4px), calc(50% + -208.7px) calc(50% + -98.2px), calc(50% + -205.8px) calc(50% + -113.1px), calc(50% + -201.8px) calc(50% + -128.1px), calc(50% + -196.7px) calc(50% + -142.9px), calc(50% + -190.5px) calc(50% + -157.6px), calc(50% + -183.3px) calc(50% + -172.1px), calc(50% + -175.0px) calc(50% + -186.3px), calc(50% + -165.6px) calc(50% + -200.1px), calc(50% + -155.1px) calc(50% + -213.5px), calc(50% + -143.6px) calc(50% + -226.3px), calc(50% + -131.1px) calc(50% + -238.5px), calc(50% + -117.6px) calc(50% + -250.0px), calc(50% + -103.2px) calc(50% + -260.8px), calc(50% + -87.9px) calc(50% + -270.7px), calc(50% + -71.8px) calc(50% + -279.7px), calc(50% + -54.9px) calc(50% + -287.7px), calc(50% + -37.2px) calc(50% + -294.7px), calc(50% + -18.9px) calc(50% + -300.6px), calc(50% + -0.0px) calc(50% + -305.3px), calc(50% + 19.4px) calc(50% + -308.9px), calc(50% + 39.3px) calc(50% + -311.2px), calc(50% + 59.5px) calc(50% + -312.2px), calc(50% + 80.1px) calc(50% + -311.8px), calc(50% + 100.8px) calc(50% + -310.1px), calc(50% + 121.6px) calc(50% + -307.0px), calc(50% + 142.4px) calc(50% + -302.6px), calc(50% + 163.1px) calc(50% + -296.6px), calc(50% + 183.6px) calc(50% + -289.3px), calc(50% + 203.9px) calc(50% + -280.6px), calc(50% + 223.7px) calc(50% + -270.4px), calc(50% + 243.1px) calc(50% + -258.9px), calc(50% + 261.9px) calc(50% + -245.9px), calc(50% + 280.0px) calc(50% + -231.6px), calc(50% + 297.4px) calc(50% + -216.0px), calc(50% + 313.8px) calc(50% + -199.2px), calc(50% + 329.4px) calc(50% + -181.1px), calc(50% + 343.8px) calc(50% + -161.8px), calc(50% + 357.2px) calc(50% + -141.4px), calc(50% + 369.3px) calc(50% + -120.0px), calc(50% + 380.1px) calc(50% + -97.6px), calc(50% + 389.6px) calc(50% + -74.3px), calc(50% + 397.6px) calc(50% + -50.2px), calc(50% + 404.1px) calc(50% + -25.4px), calc(50% + 409.0px) calc(50% + -0.0px), calc(50% + 412.3px) calc(50% + 25.9px), calc(50% + 414.0px) calc(50% + 52.3px), calc(50% + 414.0px) calc(50% + 79.0px), calc(50% + 412.2px) calc(50% + 105.8px), calc(50% + 408.7px) calc(50% + 132.8px), calc(50% + 403.4px) calc(50% + 159.7px), calc(50% + 396.4px) calc(50% + 186.5px), calc(50% + 387.5px) calc(50% + 213.0px), calc(50% + 376.9px) calc(50% + 239.2px), calc(50% + 364.5px) calc(50% + 264.8px), calc(50% + 350.3px) calc(50% + 289.8px), calc(50% + 334.4px) calc(50% + 314.1px), calc(50% + 316.9px) calc(50% + 337.5px), calc(50% + 297.7px) calc(50% + 359.9px), calc(50% + 277.0px) calc(50% + 381.2px), calc(50% + 254.7px) calc(50% + 401.4px), calc(50% + 231.0px) calc(50% + 420.2px), calc(50% + 205.9px) calc(50% + 437.6px), calc(50% + 179.6px) calc(50% + 453.6px), calc(50% + 152.0px) calc(50% + 467.9px), calc(50% + 123.4px) calc(50% + 480.5px), calc(50% + 93.7px) calc(50% + 491.4px), calc(50% + 63.2px) calc(50% + 500.4px), calc(50% + 31.9px) calc(50% + 507.5px), calc(50% + 0.0px) calc(50% + 512.7px), calc(50% + -32.5px) calc(50% + 515.8px), calc(50% + -65.3px) calc(50% + 516.9px), calc(50% + -98.4px) calc(50% + 515.8px), calc(50% + -131.6px) calc(50% + 512.6px), calc(50% + -164.8px) calc(50% + 507.3px), calc(50% + -197.9px) calc(50% + 499.8px), calc(50% + -230.7px) calc(50% + 490.2px), calc(50% + -263.0px) calc(50% + 478.3px), calc(50% + -294.7px) calc(50% + 464.4px), calc(50% + -325.7px) calc(50% + 448.3px), calc(50% + -355.9px) calc(50% + 430.2px), calc(50% + -385.0px) calc(50% + 410.0px), calc(50% + -413.0px) calc(50% + 387.9px), calc(50% + -439.8px) calc(50% + 363.8px), calc(50% + -465.1px) calc(50% + 337.9px), calc(50% + -488.9px) calc(50% + 310.3px), calc(50% + -511.1px) calc(50% + 281.0px), calc(50% + -531.4px) calc(50% + 250.1px), calc(50% + -549.9px) calc(50% + 217.7px), calc(50% + -566.5px) calc(50% + 184.1px), calc(50% + -580.9px) calc(50% + 149.2px), calc(50% + -593.2px) calc(50% + 113.2px), calc(50% + -603.3px) calc(50% + 76.2px), calc(50% + -611.0px) calc(50% + 38.4px), calc(50% + -616.4px) calc(50% + 0.0px), calc(50% + -619.3px) calc(50% + -39.0px), calc(50% + -619.7px) calc(50% + -78.3px), calc(50% + -617.7px) calc(50% + -117.8px), calc(50% + -613.1px) calc(50% + -157.4px), calc(50% + -605.9px) calc(50% + -196.9px), calc(50% + -596.2px) calc(50% + -236.1px), calc(50% + -584.0px) calc(50% + -274.8px), calc(50% + -569.2px) calc(50% + -312.9px), calc(50% + -551.9px) calc(50% + -350.3px), calc(50% + -532.2px) calc(50% + -386.7px), calc(50% + -510.1px) calc(50% + -422.0px), calc(50% + -485.6px) calc(50% + -456.0px), calc(50% + -458.8px) calc(50% + -488.6px), calc(50% + -429.9px) calc(50% + -519.6px), calc(50% + -398.9px) calc(50% + -549.0px), calc(50% + -365.8px) calc(50% + -576.4px), calc(50% + -330.9px) calc(50% + -601.9px), calc(50% + -294.2px) calc(50% + -625.2px), calc(50% + -255.9px) calc(50% + -646.3px), calc(50% + -216.1px) calc(50% + -665.1px), calc(50% + -174.9px) calc(50% + -681.3px), calc(50% + -132.6px) calc(50% + -695.1px), calc(50% + -89.2px) calc(50% + -706.1px), calc(50% + -45.0px) calc(50% + -714.5px), calc(50% + -0.0px) calc(50% + -720.0px), calc(50% + -0.0px) calc(50% + -910.0px), calc(50% + -56.8px) calc(50% + -903.0px), calc(50% + -112.7px) calc(50% + -892.5px), calc(50% + -167.6px) calc(50% + -878.5px), calc(50% + -221.1px) calc(50% + -861.2px), calc(50% + -273.1px) calc(50% + -840.6px), calc(50% + -323.5px) calc(50% + -817.0px), calc(50% + -371.9px) calc(50% + -790.3px), calc(50% + -418.3px) calc(50% + -760.8px), calc(50% + -462.4px) calc(50% + -728.6px), calc(50% + -504.2px) calc(50% + -693.9px), calc(50% + -543.4px) calc(50% + -656.9px), calc(50% + -580.0px) calc(50% + -617.7px), calc(50% + -613.9px) calc(50% + -576.4px), calc(50% + -644.8px) calc(50% + -533.4px), calc(50% + -672.8px) calc(50% + -488.8px), calc(50% + -697.8px) calc(50% + -442.8px), calc(50% + -719.6px) calc(50% + -395.6px), calc(50% + -738.3px) calc(50% + -347.4px), calc(50% + -753.8px) calc(50% + -298.4px), calc(50% + -766.1px) calc(50% + -248.9px), calc(50% + -775.1px) calc(50% + -199.0px), calc(50% + -781.0px) calc(50% + -149.0px), calc(50% + -783.6px) calc(50% + -99.0px), calc(50% + -783.0px) calc(50% + -49.3px), calc(50% + -779.4px) calc(50% + 0.0px), calc(50% + -772.6px) calc(50% + 48.6px), calc(50% + -762.8px) calc(50% + 96.4px), calc(50% + -750.2px) calc(50% + 143.1px), calc(50% + -734.6px) calc(50% + 188.6px), calc(50% + -716.4px) calc(50% + 232.8px), calc(50% + -695.5px) calc(50% + 275.4px), calc(50% + -672.1px) calc(50% + 316.3px), calc(50% + -646.3px) calc(50% + 355.3px), calc(50% + -618.3px) calc(50% + 392.4px), calc(50% + -588.2px) calc(50% + 427.4px), calc(50% + -556.2px) calc(50% + 460.1px), calc(50% + -522.4px) calc(50% + 490.6px), calc(50% + -487.0px) calc(50% + 518.6px), calc(50% + -450.1px) calc(50% + 544.1px), calc(50% + -412.0px) calc(50% + 567.1px), calc(50% + -372.8px) calc(50% + 587.4px), calc(50% + -332.7px) calc(50% + 605.1px), calc(50% + -291.8px) calc(50% + 620.1px), calc(50% + -250.3px) calc(50% + 632.3px), calc(50% + -208.5px) calc(50% + 641.8px), calc(50% + -166.5px) calc(50% + 648.6px), calc(50% + -124.5px) calc(50% + 652.6px), calc(50% + -82.6px) calc(50% + 653.9px), calc(50% + -41.1px) calc(50% + 652.6px), calc(50% + 0.0px) calc(50% + 648.7px), calc(50% + 40.4px) calc(50% + 642.2px), calc(50% + 80.0px) calc(50% + 633.2px), calc(50% + 118.6px) calc(50% + 621.8px), calc(50% + 156.1px) calc(50% + 608.1px), calc(50% + 192.4px) calc(50% + 592.1px), calc(50% + 227.3px) calc(50% + 574.0px), calc(50% + 260.6px) calc(50% + 553.8px), calc(50% + 292.4px) calc(50% + 531.8px), calc(50% + 322.4px) calc(50% + 508.0px), calc(50% + 350.6px) calc(50% + 482.5px), calc(50% + 376.8px) calc(50% + 455.5px), calc(50% + 401.1px) calc(50% + 427.2px), calc(50% + 423.3px) calc(50% + 397.5px), calc(50% + 443.4px) calc(50% + 366.8px), calc(50% + 461.4px) calc(50% + 335.2px), calc(50% + 477.1px) calc(50% + 302.8px), calc(50% + 490.6px) calc(50% + 269.7px), calc(50% + 501.8px) calc(50% + 236.1px), calc(50% + 510.8px) calc(50% + 202.2px), calc(50% + 517.5px) calc(50% + 168.2px), calc(50% + 522.0px) calc(50% + 134.0px), calc(50% + 524.2px) calc(50% + 100.0px), calc(50% + 524.3px) calc(50% + 66.2px), calc(50% + 522.2px) calc(50% + 32.9px), calc(50% + 518.0px) calc(50% + -0.0px), calc(50% + 511.8px) calc(50% + -32.2px), calc(50% + 503.6px) calc(50% + -63.6px), calc(50% + 493.4px) calc(50% + -94.1px), calc(50% + 481.5px) calc(50% + -123.6px), calc(50% + 467.8px) calc(50% + -152.0px), calc(50% + 452.5px) calc(50% + -179.2px), calc(50% + 435.6px) calc(50% + -205.0px), calc(50% + 417.3px) calc(50% + -229.4px), calc(50% + 397.7px) calc(50% + -252.4px), calc(50% + 376.8px) calc(50% + -273.8px), calc(50% + 354.8px) calc(50% + -293.5px), calc(50% + 331.9px) calc(50% + -311.7px), calc(50% + 308.1px) calc(50% + -328.1px), calc(50% + 283.6px) calc(50% + -342.8px), calc(50% + 258.4px) calc(50% + -355.7px), calc(50% + 232.8px) calc(50% + -366.8px), calc(50% + 206.7px) calc(50% + -376.1px), calc(50% + 180.5px) calc(50% + -383.6px), calc(50% + 154.1px) calc(50% + -389.3px), calc(50% + 127.8px) calc(50% + -393.2px), calc(50% + 101.5px) calc(50% + -395.4px), calc(50% + 75.5px) calc(50% + -395.9px), calc(50% + 49.9px) calc(50% + -394.7px), calc(50% + 24.6px) calc(50% + -391.8px), calc(50% + -0.0px) calc(50% + -387.3px), calc(50% + -24.0px) calc(50% + -381.4px), calc(50% + -47.2px) calc(50% + -373.9px), calc(50% + -69.6px) calc(50% + -365.1px), calc(50% + -91.1px) calc(50% + -354.9px), calc(50% + -111.6px) calc(50% + -343.5px), calc(50% + -131.0px) calc(50% + -331.0px), calc(50% + -149.3px) calc(50% + -317.4px), calc(50% + -166.5px) calc(50% + -302.8px), calc(50% + -182.3px) calc(50% + -287.3px), calc(50% + -197.0px) calc(50% + -271.1px), calc(50% + -210.3px) calc(50% + -254.2px), calc(50% + -222.2px) calc(50% + -236.6px), calc(50% + -232.8px) calc(50% + -218.6px), calc(50% + -242.1px) calc(50% + -200.3px), calc(50% + -249.9px) calc(50% + -181.6px), calc(50% + -256.4px) calc(50% + -162.7px), calc(50% + -261.6px) calc(50% + -143.8px), calc(50% + -265.4px) calc(50% + -124.9px), calc(50% + -267.8px) calc(50% + -106.0px), calc(50% + -269.0px) calc(50% + -87.4px), calc(50% + -268.9px) calc(50% + -69.0px), calc(50% + -267.5px) calc(50% + -51.0px), calc(50% + -265.0px) calc(50% + -33.5px), calc(50% + -261.4px) calc(50% + -16.4px), calc(50% + -256.7px) calc(50% + 0.0px), calc(50% + -250.9px) calc(50% + 15.8px), calc(50% + -244.3px) calc(50% + 30.9px), calc(50% + -236.7px) calc(50% + 45.2px), calc(50% + -228.4px) calc(50% + 58.6px), calc(50% + -219.3px) calc(50% + 71.2px), calc(50% + -209.5px) calc(50% + 82.9px), calc(50% + -199.1px) calc(50% + 93.7px), calc(50% + -188.3px) calc(50% + 103.5px), calc(50% + -177.0px) calc(50% + 112.3px), calc(50% + -165.4px) calc(50% + 120.1px), calc(50% + -153.5px) calc(50% + 127.0px), calc(50% + -141.4px) calc(50% + 132.8px), calc(50% + -129.2px) calc(50% + 137.6px), calc(50% + -117.0px) calc(50% + 141.4px), calc(50% + -104.8px) calc(50% + 144.2px), calc(50% + -92.7px) calc(50% + 146.1px), calc(50% + -80.8px) calc(50% + 147.1px), calc(50% + -69.2px) calc(50% + 147.1px), calc(50% + -57.9px) calc(50% + 146.3px), calc(50% + -47.0px) calc(50% + 144.7px), calc(50% + -36.5px) calc(50% + 142.3px), calc(50% + -26.5px) calc(50% + 139.2px), calc(50% + -17.1px) calc(50% + 135.4px), calc(50% + -8.2px) calc(50% + 131.0px), calc(50% + 0.0px) calc(50% + 126.0px));
+  }
+  to {
+    rotate: 6deg;
+    clip-path: polygon(calc(50% + 10.2px) calc(50% + 97.5px), calc(50% + 4.3px) calc(50% + 102.1px), calc(50% + -2.2px) calc(50% + 106.3px), calc(50% + -9.2px) calc(50% + 110.1px), calc(50% + -16.7px) calc(50% + 113.4px), calc(50% + -24.7px) calc(50% + 116.1px), calc(50% + -33.0px) calc(50% + 118.4px), calc(50% + -41.8px) calc(50% + 120.0px), calc(50% + -50.8px) calc(50% + 120.9px), calc(50% + -60.2px) calc(50% + 121.2px), calc(50% + -69.7px) calc(50% + 120.8px), calc(50% + -79.5px) calc(50% + 119.6px), calc(50% + -89.3px) calc(50% + 117.7px), calc(50% + -99.3px) calc(50% + 115.0px), calc(50% + -109.2px) calc(50% + 111.5px), calc(50% + -119.1px) calc(50% + 107.2px), calc(50% + -128.8px) calc(50% + 102.1px), calc(50% + -138.4px) calc(50% + 96.2px), calc(50% + -147.7px) calc(50% + 89.4px), calc(50% + -156.7px) calc(50% + 81.9px), calc(50% + -165.3px) calc(50% + 73.6px), calc(50% + -173.5px) calc(50% + 64.5px), calc(50% + -181.2px) calc(50% + 54.7px), calc(50% + -188.3px) calc(50% + 44.2px), calc(50% + -194.8px) calc(50% + 32.9px), calc(50% + -200.6px) calc(50% + 21.1px), calc(50% + -205.6px) calc(50% + 8.6px), calc(50% + -209.9px) calc(50% + -4.4px), calc(50% + -213.4px) calc(50% + -17.9px), calc(50% + -215.9px) calc(50% + -31.9px), calc(50% + -217.5px) calc(50% + -46.2px), calc(50% + -218.2px) calc(50% + -60.9px), calc(50% + -217.9px) calc(50% + -75.9px), calc(50% + -216.5px) calc(50% + -91.0px), calc(50% + -214.1px) calc(50% + -106.3px), calc(50% + -210.6px) calc(50% + -121.6px), calc(50% + -206.0px) calc(50% + -136.8px), calc(50% + -200.3px) calc(50% + -152.0px), calc(50% + -193.5px) calc(50% + -167.0px), calc(50% + -185.6px) calc(50% + -181.7px), calc(50% + -176.6px) calc(50% + -196.1px), calc(50% + -166.5px) calc(50% + -210.0px), calc(50% + -155.3px) calc(50% + -223.5px), calc(50% + -143.1px) calc(50% + -236.4px), calc(50% + -129.9px) calc(50% + -248.5px), calc(50% + -115.8px) calc(50% + -260.0px), calc(50% + -100.7px) calc(50% + -270.6px), calc(50% + -84.7px) calc(50% + -280.4px), calc(50% + -67.8px) calc(50% + -289.2px), calc(50% + -50.2px) calc(50% + -297.0px), calc(50% + -31.9px) calc(50% + -303.7px), calc(50% + -13.0px) calc(50% + -309.2px), calc(50% + 6.6px) calc(50% + -313.6px), calc(50% + 26.6px) calc(50% + -316.7px), calc(50% + 47.0px) calc(50% + -318.5px), calc(50% + 67.8px) calc(50% + -319.0px), calc(50% + 88.8px) calc(50% + -318.1px), calc(50% + 110.0px) calc(50% + -315.8px), calc(50% + 131.2px) calc(50% + -312.1px), calc(50% + 152.4px) calc(50% + -306.9px), calc(50% + 173.4px) calc(50% + -300.3px), calc(50% + 194.2px) calc(50% + -292.3px), calc(50% + 214.7px) calc(50% + -282.9px), calc(50% + 234.7px) calc(50% + -272.0px), calc(50% + 254.3px) calc(50% + -259.6px), calc(50% + 273.1px) calc(50% + -245.9px), calc(50% + 291.3px) calc(50% + -230.9px), calc(50% + 308.6px) calc(50% + -214.5px), calc(50% + 325.0px) calc(50% + -196.8px), calc(50% + 340.4px) calc(50% + -178.0px), calc(50% + 354.7px) calc(50% + -157.9px), calc(50% + 367.8px) calc(50% + -136.8px), calc(50% + 379.7px) calc(50% + -114.6px), calc(50% + 390.1px) calc(50% + -91.5px), calc(50% + 399.2px) calc(50% + -67.5px), calc(50% + 406.8px) calc(50% + -42.8px), calc(50% + 412.8px) calc(50% + -17.3px), calc(50% + 417.2px) calc(50% + 8.7px), calc(50% + 420.0px) calc(50% + 35.3px), calc(50% + 421.0px) calc(50% + 62.2px), calc(50% + 420.4px) calc(50% + 89.4px), calc(50% + 417.9px) calc(50% + 116.7px), calc(50% + 413.7px) calc(50% + 144.1px), calc(50% + 407.6px) calc(50% + 171.4px), calc(50% + 399.8px) calc(50% + 198.5px), calc(50% + 390.1px) calc(50% + 225.2px), calc(50% + 378.7px) calc(50% + 251.6px), calc(50% + 365.4px) calc(50% + 277.4px), calc(50% + 350.4px) calc(50% + 302.5px), calc(50% + 333.7px) calc(50% + 326.8px), calc(50% + 315.3px) calc(50% + 350.2px), calc(50% + 295.3px) calc(50% + 372.5px), calc(50% + 273.7px) calc(50% + 393.8px), calc(50% + 250.5px) calc(50% + 413.7px), calc(50% + 226.0px) calc(50% + 432.3px), calc(50% + 200.1px) calc(50% + 449.4px), calc(50% + 172.9px) calc(50% + 465.0px), calc(50% + 144.6px) calc(50% + 478.9px), calc(50% + 115.2px) calc(50% + 491.1px), calc(50% + 84.8px) calc(50% + 501.4px), calc(50% + 53.6px) calc(50% + 509.9px), calc(50% + 21.6px) calc(50% + 516.4px), calc(50% + -10.9px) calc(50% + 520.9px), calc(50% + -43.9px) calc(50% + 523.3px), calc(50% + -77.3px) calc(50% + 523.6px), calc(50% + -110.9px) calc(50% + 521.8px), calc(50% + -144.6px) calc(50% + 517.8px), calc(50% + -178.2px) calc(50% + 511.6px), calc(50% + -211.5px) calc(50% + 503.2px), calc(50% + -244.6px) calc(50% + 492.7px), calc(50% + -277.1px) calc(50% + 479.9px), calc(50% + -309.0px) calc(50% + 465.0px), calc(50% + -340.1px) calc(50% + 448.0px), calc(50% + -370.2px) calc(50% + 428.9px), calc(50% + -399.3px) calc(50% + 407.8px), calc(50% + -427.2px) calc(50% + 384.7px), calc(50% + -453.8px) calc(50% + 359.7px), calc(50% + -478.9px) calc(50% + 332.8px), calc(50% + -502.4px) calc(50% + 304.3px), calc(50% + -524.2px) calc(50% + 274.0px), calc(50% + -544.1px) calc(50% + 242.3px), calc(50% + -562.2px) calc(50% + 209.1px), calc(50% + -578.1px) calc(50% + 174.6px), calc(50% + -592.0px) calc(50% + 138.9px), calc(50% + -603.6px) calc(50% + 102.1px), calc(50% + -613.0px) calc(50% + 64.4px), calc(50% + -620.0px) calc(50% + 26.0px), calc(50% + -624.5px) calc(50% + -13.1px), calc(50% + -626.6px) calc(50% + -52.6px), calc(50% + -626.2px) calc(50% + -92.5px), calc(50% + -623.2px) calc(50% + -132.5px), calc(50% + -617.6px) calc(50% + -172.4px), calc(50% + -609.5px) calc(50% + -212.2px), calc(50% + -598.8px) calc(50% + -251.7px), calc(50% + -585.5px) calc(50% + -290.7px), calc(50% + -569.7px) calc(50% + -328.9px), calc(50% + -551.4px) calc(50% + -366.3px), calc(50% + -530.6px) calc(50% + -402.7px), calc(50% + -507.4px) calc(50% + -438.0px), calc(50% + -481.9px) calc(50% + -471.9px), calc(50% + -454.0px) calc(50% + -504.3px), calc(50% + -424.1px) calc(50% + -535.0px), calc(50% + -392.0px) calc(50% + -564.0px), calc(50% + -358.0px) calc(50% + -591.1px), calc(50% + -322.1px) calc(50% + -616.0px), calc(50% + -284.4px) calc(50% + -638.8px), calc(50% + -245.2px) calc(50% + -659.3px), calc(50% + -204.5px) calc(50% + -677.4px), calc(50% + -162.5px) calc(50% + -692.9px), calc(50% + -119.4px) calc(50% + -705.9px), calc(50% + -75.3px) calc(50% + -716.1px), calc(50% + -95.1px) calc(50% + -905.1px), calc(50% + -150.9px) calc(50% + -892.1px), calc(50% + -205.4px) calc(50% + -875.8px), calc(50% + -258.5px) calc(50% + -856.2px), calc(50% + -309.9px) calc(50% + -833.4px), calc(50% + -359.5px) calc(50% + -807.5px), calc(50% + -407.1px) calc(50% + -778.7px), calc(50% + -452.5px) calc(50% + -747.1px), calc(50% + -495.5px) calc(50% + -712.9px), calc(50% + -536.0px) calc(50% + -676.3px), calc(50% + -574.0px) calc(50% + -637.4px), calc(50% + -609.1px) calc(50% + -596.5px), calc(50% + -641.4px) calc(50% + -553.7px), calc(50% + -670.7px) calc(50% + -509.1px), calc(50% + -697.0px) calc(50% + -463.1px), calc(50% + -720.2px) calc(50% + -415.8px), calc(50% + -740.2px) calc(50% + -367.4px), calc(50% + -757.0px) calc(50% + -318.2px), calc(50% + -770.6px) calc(50% + -268.3px), calc(50% + -780.9px) calc(50% + -218.0px), calc(50% + -787.9px) calc(50% + -167.5px), calc(50% + -791.7px) calc(50% + -116.9px), calc(50% + -792.3px) calc(50% + -66.5px), calc(50% + -789.6px) calc(50% + -16.5px), calc(50% + -783.9px) calc(50% + 32.9px), calc(50% + -775.1px) calc(50% + 81.5px), calc(50% + -763.3px) calc(50% + 129.1px), calc(50% + -748.6px) calc(50% + 175.6px), calc(50% + -731.1px) calc(50% + 220.7px), calc(50% + -710.9px) calc(50% + 264.4px), calc(50% + -688.1px) calc(50% + 306.4px), calc(50% + -662.9px) calc(50% + 346.5px), calc(50% + -635.3px) calc(50% + 384.8px), calc(50% + -605.6px) calc(50% + 420.9px), calc(50% + -573.9px) calc(50% + 454.9px), calc(50% + -540.3px) calc(50% + 486.5px), calc(50% + -505.1px) calc(50% + 515.8px), calc(50% + -468.3px) calc(50% + 542.5px), calc(50% + -430.1px) calc(50% + 566.7px), calc(50% + -390.8px) calc(50% + 588.2px), calc(50% + -350.5px) calc(50% + 607.0px), calc(50% + -309.3px) calc(50% + 623.2px), calc(50% + -267.6px) calc(50% + 636.6px), calc(50% + -225.4px) calc(50% + 647.2px), calc(50% + -182.9px) calc(50% + 655.0px), calc(50% + -140.3px) calc(50% + 660.1px), calc(50% + -97.8px) calc(50% + 662.4px), calc(50% + -55.6px) calc(50% + 662.0px), calc(50% + -13.8px) calc(50% + 659.0px), calc(50% + 27.4px) calc(50% + 653.3px), calc(50% + 67.8px) calc(50% + 645.1px), calc(50% + 107.3px) calc(50% + 634.5px), calc(50% + 145.7px) calc(50% + 621.4px), calc(50% + 183.0px) calc(50% + 606.0px), calc(50% + 218.8px) calc(50% + 588.4px), calc(50% + 253.2px) calc(50% + 568.7px), calc(50% + 286.0px) calc(50% + 547.1px), calc(50% + 317.1px) calc(50% + 523.6px), calc(50% + 346.4px) calc(50% + 498.3px), calc(50% + 373.7px) calc(50% + 471.5px), calc(50% + 399.1px) calc(50% + 443.2px), calc(50% + 422.4px) calc(50% + 413.6px), calc(50% + 443.6px) calc(50% + 382.9px), calc(50% + 462.6px) calc(50% + 351.1px), calc(50% + 479.4px) calc(50% + 318.5px), calc(50% + 493.9px) calc(50% + 285.1px), calc(50% + 506.1px) calc(50% + 251.2px), calc(50% + 516.1px) calc(50% + 216.9px), calc(50% + 523.8px) calc(50% + 182.4px), calc(50% + 529.1px) calc(50% + 147.7px), calc(50% + 532.3px) calc(50% + 113.1px), calc(50% + 533.1px) calc(50% + 78.7px), calc(50% + 531.8px) calc(50% + 44.7px), calc(50% + 528.4px) calc(50% + 11.1px), calc(50% + 522.8px) calc(50% + -21.9px), calc(50% + 515.2px) calc(50% + -54.1px), calc(50% + 505.6px) calc(50% + -85.5px), calc(50% + 494.2px) calc(50% + -115.9px), calc(50% + 480.9px) calc(50% + -145.2px), calc(50% + 465.9px) calc(50% + -173.3px), calc(50% + 449.4px) calc(50% + -200.1px), calc(50% + 431.3px) calc(50% + -225.5px), calc(50% + 411.8px) calc(50% + -249.4px), calc(50% + 391.0px) calc(50% + -271.8px), calc(50% + 369.1px) calc(50% + -292.5px), calc(50% + 346.1px) calc(50% + -311.6px), calc(50% + 322.2px) calc(50% + -329.0px), calc(50% + 297.5px) calc(50% + -344.7px), calc(50% + 272.1px) calc(50% + -358.5px), calc(50% + 246.2px) calc(50% + -370.5px), calc(50% + 219.8px) calc(50% + -380.7px), calc(50% + 193.1px) calc(50% + -389.1px), calc(50% + 166.3px) calc(50% + -395.6px), calc(50% + 139.4px) calc(50% + -400.4px), calc(50% + 112.6px) calc(50% + -403.3px), calc(50% + 86.0px) calc(50% + -404.4px), calc(50% + 59.6px) calc(50% + -403.9px), calc(50% + 33.7px) calc(50% + -401.6px), calc(50% + 8.3px) calc(50% + -397.7px), calc(50% + -16.4px) calc(50% + -392.2px), calc(50% + -40.5px) calc(50% + -385.2px), calc(50% + -63.7px) calc(50% + -376.8px), calc(50% + -86.1px) calc(50% + -366.9px), calc(50% + -107.4px) calc(50% + -355.8px), calc(50% + -127.7px) calc(50% + -343.5px), calc(50% + -146.9px) calc(50% + -330.0px), calc(50% + -164.9px) calc(50% + -315.5px), calc(50% + -181.7px) calc(50% + -300.0px), calc(50% + -197.2px) calc(50% + -283.7px), calc(50% + -211.4px) calc(50% + -266.7px), calc(50% + -224.2px) calc(50% + -249.0px), calc(50% + -235.7px) calc(50% + -230.8px), calc(50% + -245.7px) calc(50% + -212.1px), calc(50% + -254.4px) calc(50% + -193.1px), calc(50% + -261.7px) calc(50% + -173.9px), calc(50% + -267.6px) calc(50% + -154.5px), calc(50% + -272.0px) calc(50% + -135.0px), calc(50% + -275.2px) calc(50% + -115.7px), calc(50% + -276.9px) calc(50% + -96.4px), calc(50% + -277.4px) calc(50% + -77.5px), calc(50% + -276.6px) calc(50% + -58.8px), calc(50% + -274.6px) calc(50% + -40.5px), calc(50% + -271.4px) calc(50% + -22.8px), calc(50% + -267.1px) calc(50% + -5.6px), calc(50% + -261.7px) calc(50% + 11.0px), calc(50% + -255.3px) calc(50% + 26.8px), calc(50% + -247.9px) calc(50% + 41.9px), calc(50% + -239.7px) calc(50% + 56.2px), calc(50% + -230.7px) calc(50% + 69.7px), calc(50% + -221.0px) calc(50% + 82.2px), calc(50% + -210.6px) calc(50% + 93.8px), calc(50% + -199.7px) calc(50% + 104.4px), calc(50% + -188.3px) calc(50% + 114.0px), calc(50% + -176.4px) calc(50% + 122.6px), calc(50% + -164.3px) calc(50% + 130.2px), calc(50% + -151.9px) calc(50% + 136.8px), calc(50% + -139.4px) calc(50% + 142.3px), calc(50% + -126.7px) calc(50% + 146.8px), calc(50% + -114.1px) calc(50% + 150.3px), calc(50% + -101.5px) calc(50% + 152.8px), calc(50% + -89.1px) calc(50% + 154.4px), calc(50% + -76.9px) calc(50% + 155.0px), calc(50% + -65.0px) calc(50% + 154.7px), calc(50% + -53.5px) calc(50% + 153.5px), calc(50% + -42.3px) calc(50% + 151.6px), calc(50% + -31.6px) calc(50% + 148.8px), calc(50% + -21.5px) calc(50% + 145.3px), calc(50% + -11.9px) calc(50% + 141.2px), calc(50% + -2.9px) calc(50% + 136.4px), calc(50% + 5.5px) calc(50% + 131.1px), calc(50% + 13.2px) calc(50% + 125.3px));
+  }
+}
+
+/* Deep space: the digital rain becomes a field of stars of three sizes, drifting
+   slowly down past everything (one 240px tile per 24 s). */
+.monaco-workbench .part.editor > .content::before {
+  top: -240px;
+  height: calc(100% + 240px);
+  opacity: 0.9;
+  background-image:
+    radial-gradient(circle 1.5px at 20px 30px, #ffffff 0 60%, transparent 100%),
+    radial-gradient(circle 1px at 150px 60px, #cfe8ff 0 60%, transparent 100%),
+    radial-gradient(circle 2px at 90px 140px, #fff0c0 0 60%, transparent 100%),
+    radial-gradient(circle 1px at 200px 190px, #ffffff 0 60%, transparent 100%),
+    radial-gradient(circle 1.5px at 60px 210px, #e8d8ff 0 60%, transparent 100%),
+    radial-gradient(circle 1px at 220px 110px, #ffffff 0 60%, transparent 100%),
+    radial-gradient(circle 1px at 120px 20px, #cfe8ff 0 60%, transparent 100%);
+  background-size: 240px 240px;
+  -webkit-mask-image: none; /* singularity's rain mask would hide most stars */
+  mask-image: none;
+  animation: smax-stars 24s linear infinite;
+}
+
+@keyframes smax-stars {
+  from { transform: translateY(0); }
+  to   { transform: translateY(240px); }
+}
+
+/* Singularity's black hole and wormhole, one per editor group, make way for the
+   globe and stairs. Side effect of drawing those over the whole area: the globe
+   and stairs also sit over pop-ups (suggestions, hovers, peek views) that open
+   behind them, and the globe over code in the middle of the editor. Those live outside the groups because each group is its own
+   layer stack (the base file clips it), and nothing inside one could rise above
+   the sphere or the color warp. */
+.editor-group-container > .editor-container::before,
+.editor-group-container > .editor-container::after {
+  content: none;
+}
+
+/* ---- Everything else, turned up -------------------------------------------- */
+
+/* Disco beams sweep half again as fast. */
+.editor-group-container > .editor-container > .editor-instance::before {
+  animation: sing-turn 8s linear infinite;
+}
+
+/* The color warp goes round the wheel twice as fast, saturates harder, and
+   carries the haze dial. */
+.monaco-workbench .part.editor > .content::after {
+  -webkit-backdrop-filter: blur(var(--smax-haze)) saturate(1.6);
+  backdrop-filter: blur(var(--smax-haze)) saturate(1.6);
+  animation: smax-warp 6s linear infinite;
+}
+
+@keyframes smax-warp {
+  from {
+    -webkit-backdrop-filter: blur(var(--smax-haze)) hue-rotate(0deg) saturate(1.6);
+    backdrop-filter: blur(var(--smax-haze)) hue-rotate(0deg) saturate(1.6);
+  }
+  to {
+    -webkit-backdrop-filter: blur(var(--smax-haze)) hue-rotate(360deg) saturate(1.6);
+    backdrop-filter: blur(var(--smax-haze)) hue-rotate(360deg) saturate(1.6);
+  }
+}
+
+/* Code: syntax colors round the wheel every 1.5 s, and (the repaint dial) a glow
+   that swells over 1 s and shrinks over the next, redrawing all visible text
+   each frame.
+   The text itself never moves. */
+.part.editor .monaco-editor .view-lines {
+  animation:
+    sing-hue 1.5s linear infinite,
+    smax-text 1s ease-in-out infinite alternate;
+  animation-play-state: running, var(--smax-repaint);
+}
+
+@keyframes smax-text {
+  from { text-shadow: -1.5px 0 #ff00d4a0, 1.5px 0 #00f0ffa0, 0 0 4px #ffffff40; }
+  to   { text-shadow: -2px 0 #ff00d4c0, 2px 0 #00f0ffc0, 0 0 16px #ffffff70; }
+}
+
+.part.editor .monaco-editor .margin-view-overlays {
+  animation: sing-hue 1.5s linear infinite reverse;
+}
+
+/* The status bar runs twice as fast and the rest of the window cycles color
+   twice as fast. Tabs and line numbers stay at singularity's pace: they sit
+   where the most layers overlap, and faster flickers. */
+.tabs-container > .tab,
+.tabs-container > .tab.active {
+  animation: sing-tab 1s linear infinite;
+}
+
+.monaco-workbench .part.statusbar {
+  animation: sing-bar 1s linear infinite;
+}
+
+.monaco-workbench .part.activitybar,
+.monaco-workbench .part.titlebar,
+.monaco-workbench .part.sidebar .monaco-list-rows,
+.monaco-workbench .part.auxiliarybar .monaco-list-rows,
+.monaco-workbench .part.panel .xterm-screen {
+  animation: sing-hue 1.5s linear infinite;
+}
+
+/* ---- Reduce motion ----------------------------------------------------------
+   Repeated here because this file re-sets animations the singularity file
+   stops, and the later rule would win. */
+
+@media (prefers-reduced-motion: reduce) {
+  .monaco-workbench .part.editor > .content .grid-view-container::before,
+  .monaco-workbench .part.editor > .content .grid-view-container::after,
+  .monaco-workbench .part.editor > .content .grid-view-container > .monaco-grid-view::before,
+  .monaco-workbench .part.editor > .content .grid-view-container > .monaco-grid-view::after {
+    animation: none;
+  }
+}
+
+.monaco-workbench.monaco-reduce-motion .part.editor > .content .grid-view-container::before,
+.monaco-workbench.monaco-reduce-motion .part.editor > .content .grid-view-container::after,
+.monaco-workbench.monaco-reduce-motion .part.editor > .content .grid-view-container > .monaco-grid-view::before,
+.monaco-workbench.monaco-reduce-motion .part.editor > .content .grid-view-container > .monaco-grid-view::after {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .editor-group-container::before,
+  .editor-group-container::after,
+  .editor-group-container > .editor-container::before,
+  .editor-group-container > .editor-container::after,
+  .editor-group-container > .editor-container > .editor-instance::before,
+  .editor-group-container > .editor-container > .editor-instance::after,
+  .part.editor .editor-instance > .monaco-editor::before,
+  .part.editor .editor-instance > .monaco-editor::after,
+  .part.editor .editor-instance > .monaco-editor > .overflow-guard::before,
+  .part.editor .editor-instance > .monaco-editor > .overflow-guard::after,
+  .monaco-workbench .part.editor > .content::before,
+  .monaco-workbench .part.editor > .content::after,
+  .part.editor .monaco-editor .view-lines,
+  .part.editor .monaco-editor .margin-view-overlays,
+  .monaco-editor .cursor,
+  .monaco-editor .monaco-hover,
+  .monaco-editor .monaco-hover::after,
+  .tabs-container > .tab,
+  .tabs-container > .tab.active,
+  .monaco-workbench .part.statusbar,
+  .monaco-workbench .part.activitybar,
+  .monaco-workbench .part.titlebar,
+  .monaco-workbench .part.sidebar .monaco-list-rows,
+  .monaco-workbench .part.auxiliarybar .monaco-list-rows,
+  .monaco-workbench .part.panel .xterm-screen {
+    animation: none;
+  }
+}
+
+/* VS Code's own "Reduce motion" setting (workbench.reduceMotion) too. */
+.monaco-workbench.monaco-reduce-motion .editor-group-container::before,
+.monaco-workbench.monaco-reduce-motion .editor-group-container::after,
+.monaco-workbench.monaco-reduce-motion .editor-group-container > .editor-container::before,
+.monaco-workbench.monaco-reduce-motion .editor-group-container > .editor-container::after,
+.monaco-workbench.monaco-reduce-motion .editor-group-container > .editor-container > .editor-instance::before,
+.monaco-workbench.monaco-reduce-motion .editor-group-container > .editor-container > .editor-instance::after,
+.monaco-workbench.monaco-reduce-motion .part.editor .editor-instance > .monaco-editor::before,
+.monaco-workbench.monaco-reduce-motion .part.editor .editor-instance > .monaco-editor::after,
+.monaco-workbench.monaco-reduce-motion .part.editor .editor-instance > .monaco-editor > .overflow-guard::before,
+.monaco-workbench.monaco-reduce-motion .part.editor .editor-instance > .monaco-editor > .overflow-guard::after,
+.monaco-workbench.monaco-reduce-motion .part.editor > .content::before,
+.monaco-workbench.monaco-reduce-motion .part.editor > .content::after,
+.monaco-workbench.monaco-reduce-motion .part.editor .monaco-editor .view-lines,
+.monaco-workbench.monaco-reduce-motion .part.editor .monaco-editor .margin-view-overlays,
+.monaco-workbench.monaco-reduce-motion .monaco-editor .cursor,
+.monaco-workbench.monaco-reduce-motion .monaco-editor .monaco-hover,
+.monaco-workbench.monaco-reduce-motion .monaco-editor .monaco-hover::after,
+.monaco-workbench.monaco-reduce-motion .tabs-container > .tab,
+.monaco-workbench.monaco-reduce-motion .tabs-container > .tab.active,
+.monaco-workbench.monaco-reduce-motion .part.statusbar,
+.monaco-workbench.monaco-reduce-motion .part.activitybar,
+.monaco-workbench.monaco-reduce-motion .part.titlebar,
+.monaco-workbench.monaco-reduce-motion .part.sidebar .monaco-list-rows,
+.monaco-workbench.monaco-reduce-motion .part.auxiliarybar .monaco-list-rows,
+.monaco-workbench.monaco-reduce-motion .part.panel .xterm-screen {
+  animation: none;
+}

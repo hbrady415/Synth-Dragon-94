@@ -1,7 +1,7 @@
 # VS Code Neon Grid
 
 A scrolling synthwave grid and neon glow effects for VS Code, plus a set of optional
-animated modes up to full psychedelic scenes like [True DMT](#true-dmt---true-dmt),
+animated modes up to full psychedelic scenes like [Gateway](#gateway---gateway),
 applied with a small Python script instead of a CSS-loader extension. Works with any
 color theme.
 
@@ -22,9 +22,9 @@ faster rainbow grid to all-out scenes that push the GPU. Every one is plain CSS 
 this folder. See [MODES.md](MODES.md) for the full list, what each one does, its
 side effects and its tuning dials, and `previews/` for an animation of each.
 
-### True DMT (`--true-dmt`)
+### Gateway (`--gateway`)
 
-![True DMT: a stone staircase climbing into a green portal inside a rainbow sphere, endless spiral staircases turning on either side, and a girl with an umbrella walking up into the light](previews/true-dmt-preview.gif)
+![Gateway: a stone staircase climbing into a green portal inside a rainbow sphere, endless spiral staircases turning on either side, and a girl with an umbrella walking up into the light](previews/gateway-preview.gif)
 
 The centerpiece mode. A straight stone staircase climbs the middle of the editor into
 a swirling green portal, inside a huge rainbow sphere that turns and breathes. On each
@@ -33,7 +33,7 @@ and turning opposite ways. A girl with an umbrella, drawn like a watercolor
 silhouette, walks up the stairs and fades into the light. Everything scales with the
 screen, and it runs smoothly.
 
-    python3 -I synth-dragon.py apply --true-dmt
+    python3 -I synth-dragon.py apply --gateway
 
 ### More modes
 
@@ -42,12 +42,12 @@ screen, and it runs smoothly.
 | | |
 |---|---|
 | `--steampunk` ![steampunk](previews/steampunk-preview.gif) | `--tesla` ![Tesla 98](previews/tesla-preview.gif) |
-| `--singularity` ![singularity](previews/singularity-preview.gif) | `--dmt-2013-nolag` ![DMT 2013 nolag](previews/dmt-2013-nolag-preview.gif) |
+| `--singularity` ![singularity](previews/singularity-preview.gif) | `--wanderer-smooth` ![Wanderer smooth](previews/wanderer-smooth-preview.gif) |
 
-- The all-out modes (singularity and everything built on it, including True DMT) are
-  heavy on the GPU and battery. `--singularity-max`, `--dmt-2013` and `--dmt-2013-2`
-  lag on purpose; `--dmt-2013-nolag` and `--true-dmt` are smooth. Singularity max and
-  the DMT modes have load dials at the top of their files.
+- The all-out modes (singularity and everything built on it, including Gateway) are
+  heavy on the GPU and battery. `--singularity-max`, `--skyward` and `--wanderer`
+  lag on purpose; `--wanderer-smooth` and `--gateway` are smooth. Singularity max, Skyward, Wanderer, Wanderer smooth
+  and Gateway have load dials at the top of their files.
 - In the all-out modes the centerpiece draws over code and over pop-ups (suggestions,
   hovers) in the middle of the editor. They are for show more than for work.
 - No mode flashes more than 3 times per second at any spot (the WCAG seizure-safety
