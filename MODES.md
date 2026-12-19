@@ -34,10 +34,10 @@ python3 -I synth-dragon.py apply --tesla
 python3 -I synth-dragon.py apply --trip
 python3 -I synth-dragon.py apply --singularity
 python3 -I synth-dragon.py apply --singularity-max
-python3 -I synth-dragon.py apply --dmt-2013
-python3 -I synth-dragon.py apply --dmt-2013-2
-python3 -I synth-dragon.py apply --dmt-2013-nolag
-python3 -I synth-dragon.py apply --true-dmt
+python3 -I synth-dragon.py apply --skyward
+python3 -I synth-dragon.py apply --wanderer
+python3 -I synth-dragon.py apply --wanderer-smooth
+python3 -I synth-dragon.py apply --gateway
 python3 -I synth-dragon.py status                 # which mode is on
 python3 -I synth-dragon.py remove                 # back to stock VS Code
 ```
@@ -76,7 +76,7 @@ Only one mode is on at a time; applying a mode replaces the previous one.
 | Mode | Command | What you see |
 |---|---|---|
 | Tesla 98 | `--tesla` | Windows 98 meets Tesla's Colorado Springs lab. Gray beveled button tabs with a navy title-bar gradient on the active one, a teal "desktop" activity bar, a white tree-view side bar with navy selection, sunken status bar, yellow tooltips, dithered scrollbars, Tahoma / MS Sans Serif type. The editor is a black CRT with green phosphor text (comments, Copilot suggestions and inlay hints in dim green), scanlines and a rolling refresh band. Two MS Paint-style Tesla coils stand in the bottom corners with lightning arcing between them and sparks crackling up. |
-| Trip | `--trip` | A DMT / mushroom trip through a cyberpunk city. A rainbow tunnel zooming toward you, two mandalas turning in opposite directions (their petals make moire patterns) with a breathing all-seeing eye in the middle, neon mushrooms floating up through everything, digital rain, chromatic RGB-split text drifting round the color wheel, holographic tabs, and the whole window cycling color. |
+| Trip | `--trip` | A neon trip through a cyberpunk city. A rainbow tunnel zooming toward you, two mandalas turning in opposite directions (their petals make moire patterns) with a breathing all-seeing eye in the middle, neon mushrooms floating up through everything, digital rain, chromatic RGB-split text drifting round the color wheel, holographic tabs, and the whole window cycling color. |
 
 ### All-out modes (standalone, GPU heavy)
 
@@ -84,10 +84,10 @@ Only one mode is on at a time; applying a mode replaces the previous one.
 |---|---|---|
 | Singularity | `--singularity` | Every mode at once, falling into a black hole. A tall rainbow synthwave floor with glowing disco tiles; a black hole in the middle of each editor (a white-hot photon ring, swirling lava and mandala petals); a wormhole of rainbow rings rushing outward forever; disco beams sweeping from the top; mushrooms and steam rising; two big meshing brass gears cycling through the rainbow; the steampunk max lightning storm; digital rain over the whole editor area, tabs included; RGB-split glowing text; holographic tabs and status bar with an electric current; and a color warp that slowly turns the whole editor area round the color wheel. |
 | Singularity max | `--singularity-max` | Singularity turned up, with an original centerpiece across the whole editor area: a huge rainbow sphere cut into cells, turning and breathing, its shell shattering into a ring of small rainbow spheres (the same shape again in miniature). On top: twice-as-fast color warp, faster beams, a brighter wormhole, code colors cycling faster with a pulsing glow. Lags visibly on purpose (the overload dial, on by default), with load dials you can turn up (see below). |
-| DMT 2013 | `--dmt-2013` | Singularity max plus a spinning Earth in the middle of the rainbow sphere (continents and clouds drifting across it, a breathing blue atmosphere, untouched by the color warp) and a stone spiral staircase winding down from the globe round the whole scene, its steps flowing down it, with stars drifting past. Same dials; heavier by default (smear 800px). The globe and stairs sit over code and over pop-ups that open behind them. |
-| DMT 2013 2 | `--dmt-2013-2` | DMT 2013 with the spiral staircase turning slowly (once every 2 minutes) and a girl with an umbrella, a watercolor ink silhouette with soft rose and blue washes, walking up the turning stairs toward the globe, growing smaller as she climbs, then fading into the portal and starting again (60 s a climb). She stays upright and on the steps. She and the globe sit over code and editor pop-ups; with reduced motion she is hidden. |
-| DMT 2013 nolag | `--dmt-2013-nolag` | DMT 2013 2 tuned to run smoothly: the same turning staircase, umbrella girl, spinning globe and sphere, with the deliberate lag off and fixed-color glows on the sphere and globe (no color cycle on them or on the small spheres). A steady 60 fps in testing. Same coverage of code and pop-ups as DMT 2013 2. |
-| True DMT | `--true-dmt` | A straight stone staircase climbs the middle of the editor into a swirling green portal where the Earth was, with an endless spiral staircase turning on each side (each turn 2.3x the last, so they seem to wind in forever; mirror images, turning opposite ways), all inside the rainbow sphere. Each spiral reaches exactly the portal's middle and never past it. The girl with the umbrella walks up the middle stairs, slowing and shrinking as they recede, and fades into the portal (40 s a climb). The spirals, portal, stairs and girl grow with the screen, so a big monitor looks like the preview. Smooth like nolag. They sit over code and editor pop-ups; with reduced motion she is hidden. |
+| Skyward | `--skyward` | Singularity max plus a spinning Earth in the middle of the rainbow sphere (continents and clouds drifting across it, a breathing blue atmosphere, untouched by the color warp) and a stone spiral staircase winding down from the globe round the whole scene, its steps flowing down it, with stars drifting past. Same dials; heavier by default (smear 800px). The globe and stairs sit over code and over pop-ups that open behind them. |
+| Wanderer | `--wanderer` | Skyward with the spiral staircase turning slowly (once every 2 minutes) and a girl with an umbrella, a watercolor ink silhouette with soft rose and blue washes, walking up the turning stairs toward the globe, growing smaller as she climbs, then fading into the portal and starting again (60 s a climb). She stays upright and on the steps. She and the globe sit over code and editor pop-ups; with reduced motion she is hidden. |
+| Wanderer smooth | `--wanderer-smooth` | Wanderer tuned to run smoothly: the same turning staircase, umbrella girl, spinning globe and sphere, with the deliberate lag off and fixed-color glows on the sphere and globe (no color cycle on them or on the small spheres). A steady 60 fps in testing. Same coverage of code and pop-ups as Wanderer. |
+| Gateway | `--gateway` | A straight stone staircase climbs the middle of the editor into a swirling green portal where the Earth was, with an endless spiral staircase turning on each side (each turn 2.3x the last, so they seem to wind in forever; mirror images, turning opposite ways), all inside the rainbow sphere. Each spiral reaches exactly the portal's middle and never past it. The girl with the umbrella walks up the middle stairs, slowing and shrinking as they recede, and fades into the portal (40 s a climb). The spirals, portal, stairs and girl grow with the screen, so a big monitor looks like the preview. Smooth like Wanderer smooth. They sit over code and editor pop-ups; with reduced motion she is hidden. |
 
 
 The all-out modes are built to load the GPU as far as they can while staying
@@ -98,11 +98,11 @@ Singularity was tuned with nothing else running: a full-screen editor at
 dropped it to about 57. Measured again while VS Code was already running
 singularity on screen, it ran at about 50, so it is at the GPU's limit.
 
-### Singularity max and DMT 2013 (and 2) load dials
+### Load dials (singularity max, Skyward, Wanderer, Wanderer smooth, Gateway)
 
-The top of `synth-dragon-singularity-max.css` (and of each `synth-dragon-dmt-2013*.css`)
+The top of `synth-dragon-singularity-max.css` (and of `synth-dragon-skyward.css`, `synth-dragon-wanderer*.css` and `synth-dragon-gateway.css`)
 has six dials. Edit them, run `apply` again with that file's mode (for example
-`apply --dmt-2013`), and restart VS Code:
+`apply --skyward`), and restart VS Code:
 
 | Dial | Default | What it does |
 |---|---|---|
@@ -110,11 +110,11 @@ has six dials. Edit them, run `apply` again with that file's mode (for example
 | `--smax-blur` | `0px` | The sphere breathes in and out of focus by this much. |
 | `--smax-haze` | `0px` | Blurs the whole editor area, code included. Even `1px` softens code; for load testing, not working. |
 | `--smax-repaint` | `running` | Pulses the code's glow, which redraws every visible line on the CPU each frame. `paused` holds it still. |
-| `--smax-overload` | `running` | The lag switch. Churns the small spheres and drags a huge soft shadow round the big sphere (and in DMT 2013 flows the steps down the stairs), all repainted every frame, so frames visibly drop. VS Code itself gets sluggish (typing lags). `paused` makes the mode smooth again. |
-| `--smax-smear` | `160px` (DMT 2013: `800px`) | How far that shadow spreads: the bigger, the slower each frame. Only works while overload is running. |
+| `--smax-overload` | `running` (Wanderer smooth, Gateway: `paused`) | The lag switch. Churns the small spheres and drags a huge soft shadow round the big sphere (and in Skyward flows the steps down the stairs), all repainted every frame, so frames visibly drop. VS Code itself gets sluggish (typing lags). `paused` makes the mode smooth again. |
+| `--smax-smear` | `160px` (Skyward, Wanderer: `800px`; Wanderer smooth, Gateway: `0px`) | How far that shadow spreads: the bigger, the slower each frame. Only works while overload is running. |
 
 Frames actually drawn in Chrome at 2560x1440 Retina on the M4: 60 fps with
-overload paused; singularity max at its default about 40 fps; DMT 2013 at its
+overload paused; singularity max at its default about 40 fps; Skyward at its
 default (800px) between about 14 and 28 fps depending on what else the Mac is
 doing. Push smear further for a slideshow. GPU
 busy time: about 26% with nothing running, about 80% with this mode. If VS Code
@@ -150,7 +150,7 @@ errors are not reliably red and git colors drift.
 - All modes: GPU and battery use go up, the more so further down the tables.
   Every editor and notebook cell runs its own layers. Webviews (Markdown preview,
   extension panels) and notebook outputs draw on top and hide the effects there.
-- Singularity, singularity max, DMT 2013, DMT 2013 2, nolag and true DMT: the heaviest modes by far. Expect the fans to spin up and the
+- Singularity, singularity max, Skyward, Wanderer, Wanderer smooth and Gateway: the heaviest modes by far. Expect the fans to spin up and the
   battery to drain on a laptop. If it stutters (for example with VS Code on a
   larger external monitor), switch to another mode.
 - All-out modes: the lightning and corner pieces appear only in regular code editors, not
@@ -188,10 +188,10 @@ errors are not reliably red and git colors drift.
 | `synth-dragon-trip.css` | trip |
 | `synth-dragon-singularity.css` | singularity |
 | `synth-dragon-singularity-max.css` | singularity max (layered on singularity; load dials at the top) |
-| `synth-dragon-dmt-2013.css` | DMT 2013 (layered on singularity; same dials at the top) |
-| `synth-dragon-dmt-2013-2.css` | DMT 2013 2 (layered on singularity; same dials at the top) |
-| `synth-dragon-dmt-2013-nolag.css` | DMT 2013 nolag (layered on singularity; dials at the top, lag off) |
-| `synth-dragon-true-dmt.css` | True DMT (layered on singularity; dials at the top, lag off) |
+| `synth-dragon-skyward.css` | Skyward (layered on singularity; same dials at the top) |
+| `synth-dragon-wanderer.css` | Wanderer (layered on singularity; same dials at the top) |
+| `synth-dragon-wanderer-smooth.css` | Wanderer smooth (layered on singularity; dials at the top, lag off) |
+| `synth-dragon-gateway.css` | Gateway (layered on singularity; dials at the top, lag off) |
 | `previews/*.gif` | Preview animations of the modes, rendered from the real CSS over made-up demo code. |
 | `backup/` | The original `workbench.html` for each VS Code version patched. |
 
